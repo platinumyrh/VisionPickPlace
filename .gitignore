@@ -1,0 +1,38 @@
+# 编译产物
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userprefs
+*.sln.docstates
+
+# NuGet
+packages/
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+
+# 测试与覆盖率
+[Tt]est[Rr]esult*/
+*.trx
+*.coverage
+*.coveragexml
+
+# 其他 IDE
+.vscode/
+.idea/
+_ReSharper*/
+*.DotSettings.user
+
+# 操作系统
+.DS_Store
+Thumbs.db
+Desktop.ini
