@@ -1,8 +1,7 @@
-using MyWPFDemo.Motion;
 using MyWPFDemo.Vision;
 using OpenCvSharp;
 
-namespace MyWPFDemo.Calibration
+namespace MyWPFDemo.Service
 {
     public class CalibPoint
     {
@@ -38,8 +37,8 @@ namespace MyWPFDemo.Calibration
 
     public static class CalibrationService
     {
-        private const int AxisX = 0;
-        private const int AxisY = 1;
+        private const int AxisX = MotionService.AxisX;
+        private const int AxisY = MotionService.AxisY;
         private const float MoveSpeed = 100;
 
         // 3×3 网格走 9 个点，拍照找圆心，解出"像素 → 机械"的仿射矩阵，再走一个网格外的点验证

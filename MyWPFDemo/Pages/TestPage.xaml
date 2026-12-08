@@ -4,7 +4,7 @@
     <TabControl Background="Transparent" BorderThickness="0">
 
         <TabItem Header="视觉标定（像素当量）">
-            <Grid Margin="0,12,0,0">
+            <Grid Margin="0,12,0,0" DataContext="{Binding VisionCalib}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="320"/>
@@ -12,20 +12,21 @@
 
                 <StackPanel Grid.Column="0">
                     <TextBlock Text="标定板（白底黑圆，真实直径 = 你填的值）" Foreground="#C9D1D9" Margin="0,0,0,4"/>
-                    <Image x:Name="CalibImage" Stretch="None" HorizontalAlignment="Left"/>
+                    <Image x:Name="CalibImage" Source="{Binding CalibImage}" Stretch="None" HorizontalAlignment="Left"/>
 
                     <TextBlock Text="待测工件（黑底白圆，真实直径 10.00 mm）" Foreground="#C9D1D9" Margin="0,12,0,4"/>
-                    <Image x:Name="WorkImage" Stretch="None" HorizontalAlignment="Left"/>
+                    <Image x:Name="WorkImage" Source="{Binding WorkImage}" Stretch="None" HorizontalAlignment="Left"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1">
                     <TextBlock Text="标定圆真实直径（mm）" Foreground="#8B949E"/>
-                    <TextBox x:Name="RealDiameterBox" Text="20.00" Height="30" Margin="0,4,0,12"/>
+                    <TextBox x:Name="RealDiameterBox" Height="30" Margin="0,4,0,12"
+                             Text="{Binding RealDiameter, UpdateSourceTrigger=PropertyChanged}"/>
 
-                    <Button x:Name="RunButton" Content="标定并验证" Height="36" Click="Run_Click"/>
+                    <Button x:Name="RunButton" Content="标定并验证" Height="36" Command="{Binding RunCommand}"/>
 
                     <TextBlock Text="结果" Foreground="#8B949E" Margin="0,16,0,4"/>
-                    <TextBlock x:Name="ResultText" Foreground="#E6EDF3" FontSize="14" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="ResultText" Text="{Binding ResultText}" Foreground="#E6EDF3" FontSize="14" TextWrapping="Wrap"/>
 
                     <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,16,0,0"
                                Text="仿真设定：这台虚拟相机的真实像素当量是 0.1 mm/px。真实设备上这个数由镜头和安装高度决定，程序并不知道它，标定就是把它测出来。&#10;&#10;流程：拍一张已知真实直径的圆 → 量它在图上占多少像素 → 相除得到 mm/px → 再用这个当量去量另一个工件，看换算出的毫米和它真实值差多少。"/>
@@ -34,39 +35,88 @@
         </TabItem>
 
         <TabItem Header="运动控制（仿真器）">
-            <StackPanel Margin="0,12,0,0" HorizontalAlignment="Left" Width="460">
-                <TextBlock Text="控制器 IP（仿真器填 127.0.0.1）" Foreground="#8B949E"/>
-                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                    <TextBox x:Name="IpBox" Text="127.0.0.1" Width="160" Height="30"/>
-                    <Button x:Name="ConnectButton" Content="连接" Width="80" Height="30" Margin="8,0,0,0" Click="Connect_Click"/>
-                    <Button x:Name="DisconnectButton" Content="断开" Width="80" Height="30" Margin="8,0,0,0" Click="Disconnect_Click"/>
+            <Grid Margin="0,12,0,0" DataContext="{Binding Motion}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="420"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Margin="0,0,20,0">
+                    <TextBlock Text="控制器 IP（仿真器填 127.0.0.1）" Foreground="#8B949E"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <TextBox x:Name="IpBox" Width="160" Height="30"
+                                 Text="{Binding Ip, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding CanEditIp}"/>
+                        <Button x:Name="ConnectButton" Content="连接" Width="80" Height="30" Margin="8,0,0,0"
+                                Command="{Binding ConnectCommand}"/>
+                        <Button x:Name="DisconnectButton" Content="断开" Width="80" Height="30" Margin="8,0,0,0"
+                                Command="{Binding DisconnectCommand}"/>
+                    </StackPanel>
+                    <TextBlock x:Name="ConnectText" Text="{Binding ConnectText}" Foreground="#E6EDF3" Margin="0,8,0,0" TextWrapping="Wrap"/>
+
+                    <TextBlock Text="单轴绝对移动测试" Foreground="#8B949E" Margin="0,24,0,4"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="轴" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="AxisBox" Width="120" Height="30" Margin="6,0,14,0"
+                                  ItemsSource="{Binding AxisOptions}" DisplayMemberPath="Label" SelectedValuePath="Axis"
+                                  SelectedValue="{Binding SelectedAxis}"/>
+                        <TextBlock Text="目标位置" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                        <TextBox x:Name="TargetBox" Width="80" Height="30" Margin="6,0,0,0"
+                                 Text="{Binding TargetText, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="速度" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                        <TextBox x:Name="SpeedBox" Width="80" Height="30" Margin="6,0,0,0"
+                                 Text="{Binding SpeedText, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <Button x:Name="MoveButton" Content="绝对移动" Width="160" Height="32"
+                            Margin="0,12,0,0" HorizontalAlignment="Left" Command="{Binding MoveCommand}"/>
+                    <TextBlock x:Name="MoveText" Text="{Binding MoveText}" Foreground="#E6EDF3" Margin="0,8,0,0" TextWrapping="Wrap"/>
+
+                    <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,20,0,0"
+                               Text="连接后自动刷新四轴，不再需要手动读位置。这里只下发移动指令，位置和状态均从控制器读取，不由界面推算。&#10;&#10;轴号和名称在 MotionService 中统一定义；连接不会改动 UNITS、轴类型或零点。"/>
                 </StackPanel>
-                <TextBlock x:Name="ConnectText" Text="未连接" Foreground="#E6EDF3" Margin="0,8,0,0"/>
 
-                <Button x:Name="ReadButton" Content="读取四轴位置" Width="160" Height="32"
-                        Margin="0,20,0,0" HorizontalAlignment="Left" Click="Read_Click"/>
-                <TextBlock x:Name="PosText" Foreground="#E6EDF3" FontSize="15" Margin="0,8,0,0"/>
-
-                <TextBlock Text="单轴绝对移动测试" Foreground="#8B949E" Margin="0,24,0,4"/>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="轴号" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                    <TextBox x:Name="AxisBox" Text="0" Width="50" Height="30" Margin="6,0,14,0"/>
-                    <TextBlock Text="目标位置" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                    <TextBox x:Name="TargetBox" Text="100" Width="70" Height="30" Margin="6,0,14,0"/>
-                    <TextBlock Text="速度" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                    <TextBox x:Name="SpeedBox" Text="50" Width="70" Height="30" Margin="6,0,0,0"/>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="四轴实时监控" Foreground="#E6EDF3" FontSize="18"/>
+                    <TextBlock Text="刷新间隔 200 ms（约 5 次/秒，非硬实时）" Foreground="#8B949E" Margin="0,4,0,12"/>
+                    <DataGrid x:Name="AxisGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              ItemsSource="{Binding AxisRows}"
+                              CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                              CanUserSortColumns="False" HeadersVisibility="Column" RowHeight="40"
+                              Background="#252A31" Foreground="#E6EDF3" RowBackground="#252A31"
+                              AlternatingRowBackground="#2E343C" BorderBrush="#3A424D" GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="#3A424D" HorizontalScrollBarVisibility="Auto">
+                        <DataGrid.ColumnHeaderStyle>
+                            <Style TargetType="DataGridColumnHeader">
+                                <Setter Property="Background" Value="#171A1F"/>
+                                <Setter Property="Foreground" Value="#C9D1D9"/>
+                                <Setter Property="Padding" Value="8"/>
+                            </Style>
+                        </DataGrid.ColumnHeaderStyle>
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell">
+                                <Setter Property="Padding" Value="8,0"/>
+                                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                            </Style>
+                        </DataGrid.CellStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="轴号" Binding="{Binding Axis}" Width="55"/>
+                            <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="75"/>
+                            <DataGridTextColumn Header="位置 DPOS" Binding="{Binding Position}" Width="*" MinWidth="100"/>
+                            <DataGridTextColumn Header="运动状态" Binding="{Binding State}" Width="90"/>
+                            <DataGridTextColumn Header="状态码" Binding="{Binding Status}" Width="110"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock x:Name="MonitorText" Text="{Binding MonitorText}" Foreground="#C9D1D9" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                    <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,16,0,0"
+                               Text="DPOS 是控制器的指令位置，不是编码器反馈；单位由 UNITS 决定，按每毫米脉冲数设置时为 mm。&#10;&#10;运动/停止来自 IDLE；“停止”不代表已回零或已到指定目标。状态码为 AXISSTATUS 原始值，便于与 RTSys 核对，不把它直接当作运动状态。"/>
                 </StackPanel>
-                <Button x:Name="MoveButton" Content="绝对移动" Width="160" Height="32"
-                        Margin="0,12,0,0" HorizontalAlignment="Left" Click="Move_Click"/>
-                <TextBlock x:Name="MoveText" Foreground="#E6EDF3" Margin="0,8,0,0" TextWrapping="Wrap"/>
-
-                <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,20,0,0"
-                           Text="轴号对应关系：0 = X，1 = Y，2 = Z，3 = 传送带。读位置用的是 DPOS（轴的当前位置，单位由 UNITS 决定）。移动前必须先设速度，否则控制器不知道走多快。"/>
-            </StackPanel>
+            </Grid>
         </TabItem>
 
         <TabItem Header="九点标定">
-            <Grid Margin="0,12,0,0">
+            <Grid Margin="0,12,0,0" DataContext="{Binding NinePoint}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="420"/>
                     <ColumnDefinition Width="*"/>
@@ -74,7 +124,7 @@
 
                 <StackPanel Grid.Column="0">
                     <TextBlock Text="最近一次拍照（标定板上的圆）" Foreground="#C9D1D9" Margin="0,0,0,4"/>
-                    <Image x:Name="BoardImage" Width="400" Stretch="Uniform" HorizontalAlignment="Left"/>
+                    <Image x:Name="BoardImage" Source="{Binding BoardImage}" Width="400" Stretch="Uniform" HorizontalAlignment="Left"/>
                     <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,12,0,0"
                                Text="流程：X/Y 走 3×3 网格的 9 个点 → 每点等轴停稳 → 读轴实际位置 → 拍照找圆心 → 9 组（像素，机械）用最小二乘解出 2×3 仿射矩阵 → 再走一个网格外的点验证。&#10;&#10;网格中心就是视野中心，步距要小到 9 个点都能落在视野里，否则相机拍不到完整的圆。"/>
                 </StackPanel>
@@ -83,17 +133,21 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="网格中心 X" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                            <TextBox x:Name="CenterXBox" Text="200" Width="70" Height="30" Margin="6,0,14,0"/>
+                            <TextBox x:Name="CenterXBox" Width="70" Height="30" Margin="6,0,14,0"
+                                     Text="{Binding CenterX, UpdateSourceTrigger=PropertyChanged}"/>
                             <TextBlock Text="Y" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                            <TextBox x:Name="CenterYBox" Text="150" Width="70" Height="30" Margin="6,0,14,0"/>
+                            <TextBox x:Name="CenterYBox" Width="70" Height="30" Margin="6,0,14,0"
+                                     Text="{Binding CenterY, UpdateSourceTrigger=PropertyChanged}"/>
                             <TextBlock Text="步距" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                            <TextBox x:Name="StepBox" Text="40" Width="70" Height="30" Margin="6,0,0,0"/>
+                            <TextBox x:Name="StepBox" Width="70" Height="30" Margin="6,0,0,0"
+                                     Text="{Binding Step, UpdateSourceTrigger=PropertyChanged}"/>
                         </StackPanel>
 
                         <Button x:Name="CalibButton" Content="开始九点标定" Width="160" Height="36"
-                                Margin="0,12,0,0" HorizontalAlignment="Left" Click="Calib_Click"/>
+                                Margin="0,12,0,0" HorizontalAlignment="Left"
+                                Command="{Binding RunCommand}" IsEnabled="{Binding CanRun}"/>
 
-                        <TextBlock x:Name="CalibText" Foreground="#E6EDF3" FontSize="13"
+                        <TextBlock x:Name="CalibText" Text="{Binding CalibText}" Foreground="#E6EDF3" FontSize="13"
                                    TextWrapping="Wrap" Margin="0,12,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
@@ -101,7 +155,7 @@
         </TabItem>
 
         <TabItem Header="标定引导演示">
-            <Grid Margin="0,12,0,0">
+            <Grid Margin="0,12,0,0" DataContext="{Binding GuideDemo}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="620"/>
                     <ColumnDefinition Width="*"/>
@@ -112,14 +166,14 @@
                     <!-- Image 没有图像源时实际尺寸是 0，也不参与命中测试；尺寸和点击面都交给外层 Border -->
                     <Border x:Name="DemoArea" Width="600" Height="450" Background="Transparent" HorizontalAlignment="Left"
                             MouseLeftButtonDown="DemoArea_MouseLeftButtonDown">
-                        <Image x:Name="DemoImage" Stretch="Uniform"/>
+                        <Image x:Name="DemoImage" Source="{Binding DemoImage}" Stretch="Uniform"/>
                     </Border>
                     <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,8,0,0"
                                Text="绿圈 = 你点的目标像素；蓝圈 = 移动后拍照找到的标定板圆心。两者越接近，说明标定越准。&#10;&#10;前置条件：先在「运动控制」页连接控制器，再在「九点标定」页跑一次标定。只移动 X/Y，Z 轴不动。"/>
                 </StackPanel>
 
                 <ScrollViewer Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto">
-                    <TextBlock x:Name="DemoText" Foreground="#E6EDF3" FontSize="13" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="DemoText" Text="{Binding DemoText}" Foreground="#E6EDF3" FontSize="13" TextWrapping="Wrap"/>
                 </ScrollViewer>
             </Grid>
         </TabItem>

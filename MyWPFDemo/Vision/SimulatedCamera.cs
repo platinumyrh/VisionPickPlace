@@ -1,4 +1,4 @@
-using OpenCvSharp;
+﻿using OpenCvSharp;
 
 namespace MyWPFDemo.Vision
 {
@@ -22,7 +22,7 @@ namespace MyWPFDemo.Vision
         {
             var (u, v) = MachineToPixel(axisX, axisY);
 
-            return VisionService.CreateTestImage(Width, Height, (float)u, (float)v, BoardRadiusPx, whiteBackground: true);
+            return TestImageFactory.CreateTestImage(Width, Height, (float)u, (float)v, BoardRadiusPx, whiteBackground: true);
         }
 
         // 机械坐标 → 像素坐标：先平移到视野中心，再旋转，再按像素当量缩放

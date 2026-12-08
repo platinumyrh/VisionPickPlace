@@ -1,0 +1,38 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using MyWPFDemo.ViewModels.Test;
+
+namespace MyWPFDemo.ViewModels
+{
+    public partial class MainWindowViewModel : ObservableObject
+    {
+        public IReadOnlyList<NavItem> NavItems { get; }
+
+        [ObservableProperty]
+        private NavItem _selectedNavItem = null!;
+
+        // 当前页面的 ViewModel；界面上由 DataTemplate 决定它长什么样
+        [ObservableProperty]
+        private object? _currentViewModel;
+
+        public MainWindowViewModel()
+        {
+            // 每个页面的 ViewModel 只建一次，来回切页不会丢状态
+            NavItems = new[]
+            {
+                new NavItem { Title = "实时监控", ViewModel = new MonitorViewModel() },
+                new NavItem { Title = "视觉对位", ViewModel = new VisionTestViewModel() },
+                new NavItem { Title = "配方管理", ViewModel = new RecipeViewModel() },
+                new NavItem { Title = "手动调试", ViewModel = new ManualDebugViewModel() },
+                new NavItem { Title = "报警记录", ViewModel = new AlarmViewModel() },
+                new NavItem { Title = "生产记录", ViewModel = new ProductionViewModel() },
+                new NavItem { Title = "系统日志", ViewModel = new LogViewModel() },
+                new NavItem { Title = "用户权限", ViewModel = new UserAuthViewModel() },
+                new NavItem { Title = "临时测试", ViewModel = new TestPageViewModel() }
+            };
+
+            SelectedNavItem = NavItems[1];
+        }
+
+        partial void OnSelectedNavItemChanged(NavItem value) => CurrentViewModel = value.ViewModel;
+    }
+}

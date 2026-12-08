@@ -5,10 +5,26 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:MyWPFDemo"
         xmlns:pages="clr-namespace:MyWPFDemo.Pages"
+        xmlns:vm="clr-namespace:MyWPFDemo.ViewModels"
+        xmlns:vmtest="clr-namespace:MyWPFDemo.ViewModels.Test"
         mc:Ignorable="d"
         Title="视觉引导抓放分拣机上位机" Height="800" Width="1280"
         WindowStartupLocation="CenterScreen"
         Background="#1E2227" FontFamily="Microsoft YaHei" FontSize="14">
+
+    <Window.Resources>
+        <!-- 内容区只放 ViewModel，用哪个页面由它的类型决定 -->
+        <DataTemplate DataType="{x:Type vm:VisionTestViewModel}">
+            <pages:VisionTestPage/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vmtest:TestPageViewModel}">
+            <pages:TestPage/>
+        </DataTemplate>
+        <!-- 页面还没做出来的 ViewModel 先显示页面名；以后做了页面，再给对应类型加一条模板 -->
+        <DataTemplate DataType="{x:Type vm:PageViewModelBase}">
+            <TextBlock Text="{Binding Title}" Foreground="#8B949E" FontSize="16"/>
+        </DataTemplate>
+    </Window.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -54,8 +70,9 @@
 
             <Border x:Name="NavPanel" Grid.Column="0" Background="#252A31">
                 <ListBox x:Name="NavList" Background="Transparent" BorderThickness="0"
-                         Foreground="#C9D1D9" SelectedIndex="1"
-                         SelectionChanged="NavList_SelectionChanged">
+                         Foreground="#C9D1D9"
+                         ItemsSource="{Binding NavItems}" DisplayMemberPath="Title"
+                         SelectedItem="{Binding SelectedNavItem}">
                     <ListBox.Resources>
                         <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#3A424D"/>
                         <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#FFFFFF"/>
@@ -68,21 +85,11 @@
                             <Setter Property="FontSize" Value="15"/>
                         </Style>
                     </ListBox.ItemContainerStyle>
-
-                    <ListBoxItem Content="实时监控"/>
-                    <ListBoxItem Content="视觉对位"/>
-                    <ListBoxItem Content="配方管理"/>
-                    <ListBoxItem Content="手动调试"/>
-                    <ListBoxItem Content="报警记录"/>
-                    <ListBoxItem Content="生产记录"/>
-                    <ListBoxItem Content="系统日志"/>
-                    <ListBoxItem Content="用户权限"/>
-                    <ListBoxItem Content="临时测试"/>
                 </ListBox>
             </Border>
 
             <Border x:Name="ContentHost" Grid.Column="1" Background="#2B2F36" Margin="8" Padding="12">
-                <pages:VisionTestPage/>
+                <ContentControl Content="{Binding CurrentViewModel}"/>
             </Border>
         </Grid>
 
