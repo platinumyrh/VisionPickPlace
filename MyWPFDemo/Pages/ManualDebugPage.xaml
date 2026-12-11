@@ -3,44 +3,102 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="420"/>
+            <ColumnDefinition Width="380"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
         <StackPanel Grid.Column="0" Margin="0,0,20,0">
             <TextBlock Text="控制器 IP（仿真器填 127.0.0.1）" Foreground="#8B949E"/>
             <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                <TextBox x:Name="IpBox" Width="160" Height="30"
+                <TextBox x:Name="IpBox" Width="140" Height="30"
                          Text="{Binding Ip, UpdateSourceTrigger=PropertyChanged}"
                          IsEnabled="{Binding CanEditIp}"/>
-                <Button x:Name="ConnectButton" Content="连接" Width="80" Height="30" Margin="8,0,0,0"
+                <Button x:Name="ConnectButton" Content="连接" Width="76" Height="30" Margin="8,0,0,0"
                         Command="{Binding ConnectCommand}"/>
-                <Button x:Name="DisconnectButton" Content="断开" Width="80" Height="30" Margin="8,0,0,0"
+                <Button x:Name="DisconnectButton" Content="断开" Width="76" Height="30" Margin="8,0,0,0"
                         Command="{Binding DisconnectCommand}"/>
             </StackPanel>
             <TextBlock x:Name="ConnectText" Text="{Binding ConnectText}" Foreground="#E6EDF3" Margin="0,8,0,0" TextWrapping="Wrap"/>
 
-            <TextBlock Text="单轴绝对移动测试" Foreground="#8B949E" Margin="0,24,0,4"/>
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="轴" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                <ComboBox x:Name="AxisBox" Width="120" Height="30" Margin="6,0,14,0"
-                          ItemsSource="{Binding AxisOptions}" DisplayMemberPath="Label" SelectedValuePath="Axis"
-                          SelectedValue="{Binding SelectedAxis}"/>
-                <TextBlock Text="目标位置" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                <TextBox x:Name="TargetBox" Width="80" Height="30" Margin="6,0,0,0"
-                         Text="{Binding TargetText, UpdateSourceTrigger=PropertyChanged}"/>
+            <!-- 急停对所有轴生效，所以放在页签外面，任何时候都能点到 -->
+            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                <Button x:Name="EmergencyStopButton" Content="急停（全部轴）" Width="140" Height="34"
+                        Background="#EF4444" Foreground="White" BorderBrush="#DC2626"
+                        Command="{Binding EmergencyStopCommand}"/>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <TextBlock Text="速度" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                <TextBox x:Name="SpeedBox" Width="80" Height="30" Margin="6,0,0,0"
-                         Text="{Binding SpeedText, UpdateSourceTrigger=PropertyChanged}"/>
-            </StackPanel>
-            <Button x:Name="MoveButton" Content="绝对移动" Width="160" Height="32"
-                    Margin="0,12,0,0" HorizontalAlignment="Left" Command="{Binding MoveCommand}"/>
-            <TextBlock x:Name="MoveText" Text="{Binding MoveText}" Foreground="#E6EDF3" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            <TextBlock x:Name="ActionText" Text="{Binding ActionText}" Foreground="#E6EDF3" Margin="0,6,0,0" TextWrapping="Wrap"/>
 
-            <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,20,0,0"
-                       Text="连接后自动刷新四轴，不再需要手动读位置。这里只下发移动指令，位置和状态均从控制器读取，不由界面推算。&#10;&#10;轴号和名称在 MotionService 中统一定义；连接不会改动 UNITS、轴类型或零点。"/>
+            <TabControl x:Name="DebugTabs" Margin="0,16,0,0" Background="#252A31" BorderBrush="#3A424D">
+                <TabItem Header="单轴" Foreground="#E6EDF3">
+                    <StackPanel Margin="8,12,8,8">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="轴" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="AxisBox" Width="120" Height="30" Margin="6,0,0,0"
+                                      ItemsSource="{Binding AxisOptions}" DisplayMemberPath="Label" SelectedValuePath="Axis"
+                                      SelectedValue="{Binding SelectedAxis}"/>
+                        </StackPanel>
+
+                        <TextBlock Text="位置移动（移动前按下面的速度写入轴参数）" Foreground="#8B949E" Margin="0,12,0,4"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="目标位置" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TargetBox" Width="80" Height="30" Margin="6,0,8,0"
+                                     Text="{Binding TargetText, UpdateSourceTrigger=PropertyChanged}"/>
+                            <Button x:Name="MoveButton" Content="绝对移动" Width="90" Height="30"
+                                    Command="{Binding MoveCommand}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="相对距离" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="DistanceBox" Width="80" Height="30" Margin="6,0,8,0"
+                                     Text="{Binding DistanceText, UpdateSourceTrigger=PropertyChanged}"/>
+                            <Button x:Name="MoveRelButton" Content="相对移动" Width="90" Height="30"
+                                    Command="{Binding MoveRelCommand}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="速度" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="SpeedBox" Width="80" Height="30" Margin="6,0,0,0"
+                                     Text="{Binding SpeedText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <TextBlock x:Name="MoveText" Text="{Binding MoveText}" Foreground="#E6EDF3" Margin="0,8,0,0" TextWrapping="Wrap"/>
+
+                        <TextBlock Text="运动控制（对所选轴）" Foreground="#8B949E" Margin="0,14,0,4"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="PauseButton" Content="暂停" Width="76" Height="30" Command="{Binding PauseCommand}"/>
+                            <Button x:Name="ResumeButton" Content="继续" Width="76" Height="30" Margin="8,0,0,0" Command="{Binding ResumeCommand}"/>
+                        </StackPanel>
+
+                        <TextBlock Text="轴使能（对所选轴）" Foreground="#8B949E" Margin="0,14,0,4"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="EnableButton" Content="使能" Width="76" Height="30" Command="{Binding EnableAxisCommand}"/>
+                            <Button x:Name="DisableButton" Content="关闭使能" Width="76" Height="30" Margin="8,0,0,0" Command="{Binding DisableAxisCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+
+                <TabItem Header="参数" Foreground="#E6EDF3">
+                    <StackPanel Margin="8,12,8,8">
+                        <TextBlock Text="加减速参数（对所选轴）" Foreground="#8B949E" Margin="0,0,0,4"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="加速度" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="AccelBox" Width="80" Height="30" Margin="6,0,0,0"
+                                     Text="{Binding AccelText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="减速度" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="DecelBox" Width="80" Height="30" Margin="6,0,0,0"
+                                     Text="{Binding DecelText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <Button x:Name="ReadParamsButton" Content="读取所选轴" Width="100" Height="30"
+                                    Command="{Binding ReadParamsCommand}"/>
+                            <Button x:Name="WriteParamsButton" Content="写入所选轴" Width="100" Height="30" Margin="8,0,0,0"
+                                    Command="{Binding WriteParamsCommand}"/>
+                        </StackPanel>
+                        <TextBlock x:Name="ParamText" Text="{Binding ParamText}" Foreground="#E6EDF3" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,12,0,0"
+                                   Text="「读取」把控制器里的速度、加速度、减速度读出来填进输入框；「写入」只写加速度和减速度，速度在「单轴」页随移动指令一起写入。"/>
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
         </StackPanel>
 
         <StackPanel Grid.Column="1">
@@ -49,7 +107,7 @@
             <DataGrid x:Name="AxisGrid" AutoGenerateColumns="False" IsReadOnly="True"
                       ItemsSource="{Binding AxisRows}"
                       CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
-                      CanUserSortColumns="False" HeadersVisibility="Column" RowHeight="40"
+                      CanUserSortColumns="False" HeadersVisibility="Column" MinRowHeight="40"
                       Background="#252A31" Foreground="#E6EDF3" RowBackground="#252A31"
                       AlternatingRowBackground="#2E343C" BorderBrush="#3A424D" GridLinesVisibility="Horizontal"
                       HorizontalGridLinesBrush="#3A424D" HorizontalScrollBarVisibility="Auto">
@@ -67,16 +125,25 @@
                     </Style>
                 </DataGrid.CellStyle>
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="轴号" Binding="{Binding Axis}" Width="55"/>
-                    <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="75"/>
-                    <DataGridTextColumn Header="位置 DPOS" Binding="{Binding Position}" Width="*" MinWidth="100"/>
-                    <DataGridTextColumn Header="运动状态" Binding="{Binding State}" Width="90"/>
-                    <DataGridTextColumn Header="状态码" Binding="{Binding Status}" Width="110"/>
+                    <DataGridTextColumn Header="轴号" Binding="{Binding Axis}" Width="50"/>
+                    <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="70"/>
+                    <DataGridTextColumn Header="位置 DPOS" Binding="{Binding Position}" Width="100"/>
+                    <DataGridTextColumn Header="运动状态" Binding="{Binding State}" Width="80"/>
+                    <DataGridTextColumn Header="使能" Binding="{Binding Enabled}" Width="80"/>
+                    <DataGridTextColumn Header="状态码" Binding="{Binding Status}" Width="105"/>
+                    <DataGridTextColumn Header="状态说明" Binding="{Binding StatusText}" Width="*" MinWidth="120">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="TextWrapping" Value="Wrap"/>
+                                <Setter Property="Padding" Value="0,6"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
                 </DataGrid.Columns>
             </DataGrid>
             <TextBlock x:Name="MonitorText" Text="{Binding MonitorText}" Foreground="#C9D1D9" Margin="0,8,0,0" TextWrapping="Wrap"/>
             <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,16,0,0"
-                       Text="DPOS 是控制器的指令位置，不是编码器反馈；单位由 UNITS 决定，按每毫米脉冲数设置时为 mm。&#10;&#10;运动/停止来自 IDLE；“停止”不代表已回零或已到指定目标。状态码为 AXISSTATUS 原始值，便于与 RTSys 核对，不把它直接当作运动状态。"/>
+                       Text="DPOS 是控制器的指令位置，不是编码器反馈；单位由 UNITS 决定，按每毫米脉冲数设置时为 mm。&#10;&#10;运动/停止来自 IDLE；“停止”不代表已回零或已到指定目标。状态码是 AXISSTATUS 原始值，状态说明按手册位表逐位翻译（位号对应 2 的幂），未定义的位只报位号。&#10;&#10;急停按 RAPIDSTOP 模式 2：取消当前运动和缓冲运动，减速度取 FASTDEC 与 DECEL 中较大者。急停后必须等轴显示「停止」才能再下发绝对移动。"/>
         </StackPanel>
     </Grid>
 </UserControl>

@@ -56,6 +56,92 @@ namespace MyWPFDemo.Service
             return zmcaux.ZAux_Direct_SetSpeed(_handle, axis, speed);
         }
 
+        public static int GetSpeed(int axis, out float speed)
+        {
+            speed = 0;
+            if (_handle == IntPtr.Zero) return -1;
+
+            return zmcaux.ZAux_Direct_GetSpeed(_handle, axis, ref speed);
+        }
+
+        public static int SetAccel(int axis, float accel)
+        {
+            if (_handle == IntPtr.Zero) return -1;
+
+            return zmcaux.ZAux_Direct_SetAccel(_handle, axis, accel);
+        }
+
+        public static int GetAccel(int axis, out float accel)
+        {
+            accel = 0;
+            if (_handle == IntPtr.Zero) return -1;
+
+            return zmcaux.ZAux_Direct_GetAccel(_handle, axis, ref accel);
+        }
+
+        public static int SetDecel(int axis, float decel)
+        {
+            if (_handle == IntPtr.Zero) return -1;
+
+            return zmcaux.ZAux_Direct_SetDecel(_handle, axis, decel);
+        }
+
+        public static int GetDecel(int axis, out float decel)
+        {
+            decel = 0;
+            if (_handle == IntPtr.Zero) return -1;
+
+            return zmcaux.ZAux_Direct_GetDecel(_handle, axis, ref decel);
+        }
+
+        // 单轴相对移动，距离为负就是反向
+        public static int MoveRel(int axis, float distance)
+        {
+            if (_handle == IntPtr.Zero) return -1;
+
+            return zmcaux.ZAux_Direct_Single_Move(_handle, axis, distance);
+        }
+
+        // 急停：mode 2 取消当前运动和缓冲运动，减速度取 FASTDEC 与 DECEL 中较大者
+        public static int RapidStop(int mode = 2)
+        {
+            if (_handle == IntPtr.Zero) return -1;
+
+            return zmcaux.ZAux_Direct_Rapidstop(_handle, mode);
+        }
+
+        public static int Pause(int axis)
+        {
+            if (_handle == IntPtr.Zero) return -1;
+
+            return zmcaux.ZAux_Direct_MovePause(_handle, axis, 0);
+        }
+
+        public static int Resume(int axis)
+        {
+            if (_handle == IntPtr.Zero) return -1;
+
+            return zmcaux.ZAux_Direct_MoveResume(_handle, axis);
+        }
+
+        public static int SetAxisEnable(int axis, bool enable)
+        {
+            if (_handle == IntPtr.Zero) return -1;
+
+            return zmcaux.ZAux_Direct_SetAxisEnable(_handle, axis, enable ? 1 : 0);
+        }
+
+        public static int GetAxisEnable(int axis, out bool enabled)
+        {
+            enabled = false;
+            if (_handle == IntPtr.Zero) return -1;
+
+            int value = 0;
+            int error = zmcaux.ZAux_Direct_GetAxisEnable(_handle, axis, ref value);
+            enabled = error == 0 && value != 0;
+            return error;
+        }
+
         public static int GetIdle(int axis, out bool isIdle)
         {
             isIdle = false;

@@ -37,10 +37,25 @@ namespace MyWPFDemo.ViewModels
         private string _targetText = "100";
 
         [ObservableProperty]
+        private string _distanceText = "10";
+
+        [ObservableProperty]
         private string _speedText = "50";
 
         [ObservableProperty]
+        private string _accelText = "100";
+
+        [ObservableProperty]
+        private string _decelText = "100";
+
+        [ObservableProperty]
         private string _moveText = "";
+
+        [ObservableProperty]
+        private string _actionText = "";
+
+        [ObservableProperty]
+        private string _paramText = "";
 
         [ObservableProperty]
         private string _monitorText = "";
@@ -59,6 +74,14 @@ namespace MyWPFDemo.ViewModels
             ConnectCommand.NotifyCanExecuteChanged();
             DisconnectCommand.NotifyCanExecuteChanged();
             MoveCommand.NotifyCanExecuteChanged();
+            MoveRelCommand.NotifyCanExecuteChanged();
+            EmergencyStopCommand.NotifyCanExecuteChanged();
+            PauseCommand.NotifyCanExecuteChanged();
+            ResumeCommand.NotifyCanExecuteChanged();
+            EnableAxisCommand.NotifyCanExecuteChanged();
+            DisableAxisCommand.NotifyCanExecuteChanged();
+            ReadParamsCommand.NotifyCanExecuteChanged();
+            WriteParamsCommand.NotifyCanExecuteChanged();
         }
 
         // 页面加载时调：按当前连接状态恢复显示，并决定要不要开始刷新
@@ -93,10 +116,12 @@ namespace MyWPFDemo.ViewModels
             IsConnected = MotionService.IsConnected;
             ConnectText = $"已断开（返回值 {error}）";
             MoveText = "";
+            ActionText = "";
+            ParamText = "";
             ShowUnavailable("未连接");
         }
 
-        [RelayCommand(CanExecute = nameof(CanMove))]
+        [RelayCommand(CanExecute = nameof(CanOperate))]
         private void Move()
         {
             if (!float.TryParse(TargetText, out float target) || !float.IsFinite(target) ||
@@ -119,9 +144,127 @@ namespace MyWPFDemo.ViewModels
                 : $"移动失败，错误码 {error}";
         }
 
+        [RelayCommand(CanExecute = nameof(CanOperate))]
+        private void MoveRel()
+        {
+            if (!float.TryParse(DistanceText, out float distance) || !float.IsFinite(distance) ||
+                !float.TryParse(SpeedText, out float speed) || !float.IsFinite(speed) || speed <= 0)
+            {
+                MoveText = "请输入有效的相对距离（可正可负），速度必须大于 0";
+                return;
+            }
+
+            int error = MotionService.SetSpeed(SelectedAxis, speed);
+            if (error != 0)
+            {
+                MoveText = $"设置速度失败，错误码 {error}";
+                return;
+            }
+
+            error = MotionService.MoveRel(SelectedAxis, distance);
+            MoveText = error == 0
+                ? $"已下发相对移动：轴 {SelectedAxis} 移动 {distance}，右侧实时显示运动过程"
+                : $"相对移动失败，错误码 {error}";
+        }
+
+        // 急停对所有轴生效，所以不跟所选轴走
+        [RelayCommand(CanExecute = nameof(CanOperate))]
+        private void EmergencyStop()
+        {
+            int error = MotionService.RapidStop();
+            ActionText = error == 0
+                ? "已下发急停：取消当前运动和缓冲运动。等表格显示「停止」再下发移动；若此前点过暂停，需再点一次急停才能解除暂停状态"
+                : $"急停失败，错误码 {error}";
+        }
+
+        [RelayCommand(CanExecute = nameof(CanOperate))]
+        private void Pause()
+        {
+            int error = MotionService.Pause(SelectedAxis);
+            ActionText = error == 0
+                ? $"轴 {SelectedAxis} 已暂停，点「继续」恢复"
+                : $"暂停失败，错误码 {error}";
+        }
+
+        [RelayCommand(CanExecute = nameof(CanOperate))]
+        private void Resume()
+        {
+            int error = MotionService.Resume(SelectedAxis);
+            ActionText = error == 0
+                ? $"轴 {SelectedAxis} 已继续"
+                : $"继续失败，错误码 {error}";
+        }
+
+        [RelayCommand(CanExecute = nameof(CanOperate))]
+        private void EnableAxis()
+        {
+            int error = MotionService.SetAxisEnable(SelectedAxis, true);
+            ActionText = error == 0 ? $"轴 {SelectedAxis} 已使能" : $"使能失败，错误码 {error}";
+        }
+
+        [RelayCommand(CanExecute = nameof(CanOperate))]
+        private void DisableAxis()
+        {
+            int error = MotionService.SetAxisEnable(SelectedAxis, false);
+            ActionText = error == 0 ? $"轴 {SelectedAxis} 已关闭使能" : $"关闭使能失败，错误码 {error}";
+        }
+
+        [RelayCommand(CanExecute = nameof(CanOperate))]
+        private void ReadParams()
+        {
+            int error = MotionService.GetSpeed(SelectedAxis, out float speed);
+            if (error != 0)
+            {
+                ParamText = $"读取速度失败，错误码 {error}";
+                return;
+            }
+
+            error = MotionService.GetAccel(SelectedAxis, out float accel);
+            if (error != 0)
+            {
+                ParamText = $"读取加速度失败，错误码 {error}";
+                return;
+            }
+
+            error = MotionService.GetDecel(SelectedAxis, out float decel);
+            if (error != 0)
+            {
+                ParamText = $"读取减速度失败，错误码 {error}";
+                return;
+            }
+
+            SpeedText = speed.ToString("F2");
+            AccelText = accel.ToString("F2");
+            DecelText = decel.ToString("F2");
+            ParamText = $"轴 {SelectedAxis} 当前：速度 {speed:F2}、加速度 {accel:F2}、减速度 {decel:F2}（已填入输入框）";
+        }
+
+        [RelayCommand(CanExecute = nameof(CanOperate))]
+        private void WriteParams()
+        {
+            if (!float.TryParse(AccelText, out float accel) || !float.IsFinite(accel) || accel <= 0 ||
+                !float.TryParse(DecelText, out float decel) || !float.IsFinite(decel) || decel <= 0)
+            {
+                ParamText = "加速度、减速度必须是大于 0 的数";
+                return;
+            }
+
+            int error = MotionService.SetAccel(SelectedAxis, accel);
+            if (error != 0)
+            {
+                ParamText = $"写入加速度失败，错误码 {error}";
+                return;
+            }
+
+            error = MotionService.SetDecel(SelectedAxis, decel);
+            ParamText = error == 0
+                ? $"轴 {SelectedAxis} 已写入：加速度 {accel}、减速度 {decel}（速度在「单轴」页随移动指令一起写入）"
+                : $"写入减速度失败，错误码 {error}";
+        }
+
         private bool CanConnect() => !MotionService.IsConnected;
         private bool CanDisconnect() => MotionService.IsConnected;
-        private bool CanMove() => MotionService.IsConnected;
+        private bool CanOperate() => MotionService.IsConnected;
 
         private void ShowUnavailable(string state)
         {
@@ -130,6 +273,8 @@ namespace MyWPFDemo.ViewModels
                 row.Position = "—";
                 row.State = state;
                 row.Status = "—";
+                row.StatusText = "—";
+                row.Enabled = "—";
             }
             MonitorText = "刷新已停止";
         }
@@ -159,6 +304,11 @@ namespace MyWPFDemo.ViewModels
                 row.Position = position.ToString("F3");
                 row.State = isIdle ? "停止" : "运动中";
                 row.Status = $"0x{status:X8}";
+                row.StatusText = AxisStatus.Describe(status);
+
+                // 使能读失败不影响位置监控，只在格子里如实显示
+                int enableError = MotionService.GetAxisEnable(row.Axis, out bool enabled);
+                row.Enabled = enableError == 0 ? (enabled ? "已使能" : "未使能") : $"读取失败 {enableError}";
             }
 
             MonitorText = $"最近刷新：{DateTime.Now:HH:mm:ss.fff}";

@@ -16,5 +16,11 @@ namespace MyWPFDemo.Models
 
         [ObservableProperty]
         private string _status = "—";
+
+        [ObservableProperty]
+        private string _statusText = "—";
+
+        [ObservableProperty]
+        private string _enabled = "—";
     }
 }
