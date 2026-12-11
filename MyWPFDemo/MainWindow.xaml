@@ -20,9 +20,27 @@
         <DataTemplate DataType="{x:Type vmtest:TestPageViewModel}">
             <pages:TestPage/>
         </DataTemplate>
-        <!-- 页面还没做出来的 ViewModel 先显示页面名；以后做了页面，再给对应类型加一条模板 -->
-        <DataTemplate DataType="{x:Type vm:PageViewModelBase}">
-            <TextBlock Text="{Binding Title}" Foreground="#8B949E" FontSize="16"/>
+        <!-- 每个页面的 ViewModel 对应一个页面；页面内容还没写，先留空 -->
+        <DataTemplate DataType="{x:Type vm:MonitorViewModel}">
+            <pages:MonitorPage/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:RecipeViewModel}">
+            <pages:RecipePage/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ManualDebugViewModel}">
+            <pages:ManualDebugPage/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AlarmViewModel}">
+            <pages:AlarmPage/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ProductionViewModel}">
+            <pages:ProductionPage/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:LogViewModel}">
+            <pages:LogPage/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:UserAuthViewModel}">
+            <pages:UserAuthPage/>
         </DataTemplate>
     </Window.Resources>
 
