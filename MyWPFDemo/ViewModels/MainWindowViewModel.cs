@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using MyWPFDemo.ViewModels.Test;
+using MyWPFDemo.Models;
+using MyWPFDemo.Service;
 
 namespace MyWPFDemo.ViewModels
 {
@@ -16,18 +17,21 @@ namespace MyWPFDemo.ViewModels
 
         public MainWindowViewModel()
         {
+            // 标定结果只有一份：启动时从 calibration.json 读回来，标定页写它、视觉对位页读它
+            var calibration = CalibrationStore.Load();
+
             // 每个页面的 ViewModel 只建一次，来回切页不会丢状态
             NavItems = new[]
             {
                 new NavItem { Title = "实时监控", ViewModel = new MonitorViewModel() },
-                new NavItem { Title = "视觉对位", ViewModel = new VisionTestViewModel() },
+                new NavItem { Title = "视觉对位", ViewModel = new VisionAlignViewModel(calibration) },
+                new NavItem { Title = "标定", ViewModel = new CalibrationViewModel(calibration) },
                 new NavItem { Title = "配方管理", ViewModel = new RecipeViewModel() },
                 new NavItem { Title = "手动调试", ViewModel = new ManualDebugViewModel() },
                 new NavItem { Title = "报警记录", ViewModel = new AlarmViewModel() },
                 new NavItem { Title = "生产记录", ViewModel = new ProductionViewModel() },
                 new NavItem { Title = "系统日志", ViewModel = new LogViewModel() },
-                new NavItem { Title = "用户权限", ViewModel = new UserAuthViewModel() },
-                new NavItem { Title = "临时测试", ViewModel = new TestPageViewModel() }
+                new NavItem { Title = "用户权限", ViewModel = new UserAuthViewModel() }
             };
 
             SelectedNavItem = NavItems[1];

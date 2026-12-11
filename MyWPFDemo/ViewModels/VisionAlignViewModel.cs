@@ -1,13 +1,14 @@
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MyWPFDemo.Models;
 using MyWPFDemo.Service;
 using MyWPFDemo.Vision;
 using OpenCvSharp;
 using OpenCvSharp.WpfExtensions;
 
-namespace MyWPFDemo.ViewModels.Test
+namespace MyWPFDemo.ViewModels
 {
-    public partial class GuideDemoViewModel : ObservableObject
+    public partial class VisionAlignViewModel : PageViewModelBase
     {
         private const float MoveSpeed = 100;
 
@@ -20,7 +21,7 @@ namespace MyWPFDemo.ViewModels.Test
         [ObservableProperty]
         private BitmapSource? _demoImage;
 
-        public GuideDemoViewModel(CalibrationState calibration)
+        public VisionAlignViewModel(CalibrationState calibration) : base("视觉对位")
         {
             _calibration = calibration;
         }
@@ -32,13 +33,13 @@ namespace MyWPFDemo.ViewModels.Test
 
             if (_calibration.Transform == null)
             {
-                DemoText = "还没有标定矩阵，请先到「九点标定」页跑一次标定";
+                DemoText = "还没有标定矩阵，请先到「标定」页的「九点标定」页签跑一次标定";
                 return;
             }
 
             if (!MotionService.IsConnected)
             {
-                DemoText = "请先到「运动控制」页连接控制器";
+                DemoText = "请先到「手动调试」页连接控制器";
                 return;
             }
 

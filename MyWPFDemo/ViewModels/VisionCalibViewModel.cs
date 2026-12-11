@@ -5,7 +5,7 @@ using MyWPFDemo.Service;
 using MyWPFDemo.Vision;
 using OpenCvSharp.WpfExtensions;
 
-namespace MyWPFDemo.ViewModels.Test
+namespace MyWPFDemo.ViewModels
 {
     public partial class VisionCalibViewModel : ObservableObject
     {

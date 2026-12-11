@@ -1,6 +1,6 @@
 using MyWPFDemo.Service;
 
-namespace MyWPFDemo.ViewModels.Test
+namespace MyWPFDemo.Models
 {
     // 九点标定写、引导演示读的一份标定结果。它不绑定界面，所以不需要可观察
     public class CalibrationState

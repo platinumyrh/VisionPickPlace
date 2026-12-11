@@ -1,0 +1,25 @@
+<UserControl x:Class="MyWPFDemo.Pages.VisionAlignPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="620"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Grid.Column="0">
+            <TextBlock Text="点击图像任意位置，X/Y 轴会移动到矩阵换算出的机械坐标" Foreground="#C9D1D9" Margin="0,0,0,4"/>
+            <!-- Image 没有图像源时实际尺寸是 0，也不参与命中测试；尺寸和点击面都交给外层 Border -->
+            <Border x:Name="DemoArea" Width="600" Height="450" Background="Transparent" HorizontalAlignment="Left"
+                    MouseLeftButtonDown="DemoArea_MouseLeftButtonDown">
+                <Image x:Name="DemoImage" Source="{Binding DemoImage}" Stretch="Uniform"/>
+            </Border>
+            <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="绿圈 = 你点的目标像素；蓝圈 = 移动后拍照找到的标定板圆心。两者越接近，说明标定越准。&#10;&#10;前置条件：先在「手动调试」页连接控制器，再在「标定」页的「九点标定」页签跑一次标定。只移动 X/Y，Z 轴不动。"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto">
+            <TextBlock x:Name="DemoText" Text="{Binding DemoText}" Foreground="#E6EDF3" FontSize="13" TextWrapping="Wrap"/>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

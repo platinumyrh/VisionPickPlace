@@ -50,7 +50,7 @@ namespace MyWPFDemo.Service
 
             if (!MotionService.IsConnected)
             {
-                report.Message = "请先到「运动控制」页签连接控制器";
+                report.Message = "请先到「手动调试」页连接控制器";
                 return report;
             }
 

@@ -6,7 +6,6 @@
         xmlns:local="clr-namespace:MyWPFDemo"
         xmlns:pages="clr-namespace:MyWPFDemo.Pages"
         xmlns:vm="clr-namespace:MyWPFDemo.ViewModels"
-        xmlns:vmtest="clr-namespace:MyWPFDemo.ViewModels.Test"
         mc:Ignorable="d"
         Title="视觉引导抓放分拣机上位机" Height="800" Width="1280"
         WindowStartupLocation="CenterScreen"
@@ -14,11 +13,11 @@
 
     <Window.Resources>
         <!-- 内容区只放 ViewModel，用哪个页面由它的类型决定 -->
-        <DataTemplate DataType="{x:Type vm:VisionTestViewModel}">
-            <pages:VisionTestPage/>
+        <DataTemplate DataType="{x:Type vm:VisionAlignViewModel}">
+            <pages:VisionAlignPage/>
         </DataTemplate>
-        <DataTemplate DataType="{x:Type vmtest:TestPageViewModel}">
-            <pages:TestPage/>
+        <DataTemplate DataType="{x:Type vm:CalibrationViewModel}">
+            <pages:CalibrationPage/>
         </DataTemplate>
         <!-- 每个页面的 ViewModel 对应一个页面；页面内容还没写，先留空 -->
         <DataTemplate DataType="{x:Type vm:MonitorViewModel}">

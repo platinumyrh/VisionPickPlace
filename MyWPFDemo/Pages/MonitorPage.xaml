@@ -1,5 +1,57 @@
 <UserControl x:Class="MyWPFDemo.Pages.MonitorPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid/>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="360"/>
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Grid.Column="0">
+            <TextBlock Text="相机实时画面（按当前 X/Y 轴位置取图并检测）" Foreground="#C9D1D9" Margin="0,0,0,4"/>
+            <Border Width="600" Height="450" Background="#171A1F" HorizontalAlignment="Left">
+                <Image x:Name="CameraImage" Source="{Binding CameraImage}" Stretch="Uniform"/>
+            </Border>
+            <TextBlock x:Name="RefreshText" Text="{Binding RefreshText}" Foreground="#8B949E" Margin="0,8,0,0"/>
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Margin="16,0,0,0">
+            <TextBlock x:Name="ConnectText" Text="{Binding ConnectText}" Foreground="#E6EDF3" FontSize="16"/>
+
+            <TextBlock Text="四轴实时位置" Foreground="#8B949E" Margin="0,16,0,4"/>
+            <DataGrid x:Name="AxisGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                      ItemsSource="{Binding AxisRows}"
+                      CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                      CanUserSortColumns="False" HeadersVisibility="Column" RowHeight="40"
+                      Background="#252A31" Foreground="#E6EDF3" RowBackground="#252A31"
+                      AlternatingRowBackground="#2E343C" BorderBrush="#3A424D" GridLinesVisibility="Horizontal"
+                      HorizontalGridLinesBrush="#3A424D" HorizontalScrollBarVisibility="Auto">
+                <DataGrid.ColumnHeaderStyle>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="#171A1F"/>
+                        <Setter Property="Foreground" Value="#C9D1D9"/>
+                        <Setter Property="Padding" Value="8"/>
+                    </Style>
+                </DataGrid.ColumnHeaderStyle>
+                <DataGrid.CellStyle>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="Padding" Value="8,0"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                    </Style>
+                </DataGrid.CellStyle>
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="轴号" Binding="{Binding Axis}" Width="55"/>
+                    <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="75"/>
+                    <DataGridTextColumn Header="位置 DPOS" Binding="{Binding Position}" Width="*"/>
+                    <DataGridTextColumn Header="运动状态" Binding="{Binding State}" Width="85"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <TextBlock Text="检测结果" Foreground="#8B949E" Margin="0,16,0,4"/>
+            <TextBlock x:Name="ResultText" Text="{Binding ResultText}" Foreground="#E6EDF3" TextWrapping="Wrap"/>
+
+            <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,16,0,0"
+                       Text="本页只读：位置和运动状态从控制器读，图像由仿真相机按当前 X/Y 轴位置拍，不下发任何指令。刷新间隔 200 ms（约 5 次/秒，非硬实时）。"/>
+        </StackPanel>
+    </Grid>
 </UserControl>

@@ -1,25 +1,20 @@
-﻿using System.Windows.Controls;
+using System.Windows.Controls;
 using System.Windows.Input;
-using MyWPFDemo.ViewModels.Test;
+using MyWPFDemo.ViewModels;
 using MyWPFDemo.Vision;
 
 namespace MyWPFDemo.Pages
 {
-    public partial class TestPage : UserControl
+    public partial class VisionAlignPage : UserControl
     {
         // 页面是主窗口用 DataTemplate 套进来的，DataContext 要等它进了视觉树才有；
         // 卸载时继承来的 DataContext 会先被清掉，所以在 Loaded 时把引用存下来
-        private TestPageViewModel? _viewModel;
+        private VisionAlignViewModel? _viewModel;
 
-        public TestPage()
+        public VisionAlignPage()
         {
             InitializeComponent();
-            Loaded += (_, _) =>
-            {
-                _viewModel = (TestPageViewModel)DataContext;
-                _viewModel.Motion.Start();
-            };
-            Unloaded += (_, _) => _viewModel?.Motion.Stop();
+            Loaded += (_, _) => _viewModel = (VisionAlignViewModel)DataContext;
         }
 
         // 命令传不了坐标，所以这里只负责把鼠标位置换算成图像像素坐标，剩下的交给 ViewModel
@@ -33,7 +28,7 @@ namespace MyWPFDemo.Pages
             double u = (p.X - offsetX) / scale;
             double v = (p.Y - offsetY) / scale;
 
-            await _viewModel!.GuideDemo.MoveToPixelAsync(u, v);
+            await _viewModel!.MoveToPixelAsync(u, v);
         }
     }
 }

@@ -1,0 +1,77 @@
+<UserControl x:Class="MyWPFDemo.Pages.CalibrationPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <TabControl Background="Transparent" BorderThickness="0">
+
+        <TabItem Header="像素当量">
+            <Grid Margin="0,12,0,0" DataContext="{Binding PixelScale}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="320"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="标定板（白底黑圆，真实直径 = 你填的值）" Foreground="#C9D1D9" Margin="0,0,0,4"/>
+                    <Image x:Name="CalibImage" Source="{Binding CalibImage}" Stretch="None" HorizontalAlignment="Left"/>
+
+                    <TextBlock Text="待测工件（黑底白圆，真实直径 10.00 mm）" Foreground="#C9D1D9" Margin="0,12,0,4"/>
+                    <Image x:Name="WorkImage" Source="{Binding WorkImage}" Stretch="None" HorizontalAlignment="Left"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="标定圆真实直径（mm）" Foreground="#8B949E"/>
+                    <TextBox x:Name="RealDiameterBox" Height="30" Margin="0,4,0,12"
+                             Text="{Binding RealDiameter, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <Button x:Name="RunButton" Content="标定并验证" Height="36" Command="{Binding RunCommand}"/>
+
+                    <TextBlock Text="结果" Foreground="#8B949E" Margin="0,16,0,4"/>
+                    <TextBlock x:Name="ResultText" Text="{Binding ResultText}" Foreground="#E6EDF3" FontSize="14" TextWrapping="Wrap"/>
+
+                    <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,16,0,0"
+                               Text="仿真设定：这台虚拟相机的真实像素当量是 0.1 mm/px。真实设备上这个数由镜头和安装高度决定，程序并不知道它，标定就是把它测出来。&#10;&#10;流程：拍一张已知真实直径的圆 → 量它在图上占多少像素 → 相除得到 mm/px → 再用这个当量去量另一个工件，看换算出的毫米和它真实值差多少。"/>
+                </StackPanel>
+            </Grid>
+        </TabItem>
+
+        <TabItem Header="九点标定">
+            <Grid Margin="0,12,0,0" DataContext="{Binding NinePoint}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="420"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="最近一次拍照（标定板上的圆）" Foreground="#C9D1D9" Margin="0,0,0,4"/>
+                    <Image x:Name="BoardImage" Source="{Binding BoardImage}" Width="400" Stretch="Uniform" HorizontalAlignment="Left"/>
+                    <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,12,0,0"
+                               Text="流程：X/Y 走 3×3 网格的 9 个点 → 每点等轴停稳 → 读轴实际位置 → 拍照找圆心 → 9 组（像素，机械）用最小二乘解出 2×3 仿射矩阵 → 再走一个网格外的点验证。&#10;&#10;网格中心就是视野中心，步距要小到 9 个点都能落在视野里，否则相机拍不到完整的圆。标定成功后结果会写进程序目录下的 calibration.json，下次启动直接读。"/>
+                </StackPanel>
+
+                <ScrollViewer Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="网格中心 X" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="CenterXBox" Width="70" Height="30" Margin="6,0,14,0"
+                                     Text="{Binding CenterX, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Text="Y" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="CenterYBox" Width="70" Height="30" Margin="6,0,14,0"
+                                     Text="{Binding CenterY, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Text="步距" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="StepBox" Width="70" Height="30" Margin="6,0,0,0"
+                                     Text="{Binding Step, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+
+                        <Button x:Name="CalibButton" Content="开始九点标定" Width="160" Height="36"
+                                Margin="0,12,0,0" HorizontalAlignment="Left"
+                                Command="{Binding RunCommand}" IsEnabled="{Binding CanRun}"/>
+
+                        <TextBlock x:Name="CalibText" Text="{Binding CalibText}" Foreground="#E6EDF3" FontSize="13"
+                                   TextWrapping="Wrap" Margin="0,12,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </TabItem>
+
+    </TabControl>
+</UserControl>

@@ -1,10 +1,11 @@
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MyWPFDemo.Models;
 using MyWPFDemo.Service;
 using OpenCvSharp.WpfExtensions;
 
-namespace MyWPFDemo.ViewModels.Test
+namespace MyWPFDemo.ViewModels
 {
     public partial class NinePointViewModel : ObservableObject
     {
@@ -66,6 +67,9 @@ namespace MyWPFDemo.ViewModels.Test
                     _calibration.GridCenterX = centerX;
                     _calibration.GridCenterY = centerY;
                     _calibration.GridStep = step;
+
+                    // 标定成功才落盘；失败时保留上一次的结果
+                    CalibrationStore.Save(_calibration);
                 }
             }
             finally

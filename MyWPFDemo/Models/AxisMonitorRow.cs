@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace MyWPFDemo.ViewModels.Test
+namespace MyWPFDemo.Models
 {
     // 监控表格里的一行：行数不变，只有格子里的值会变，所以只需要属性通知
     public partial class AxisMonitorRow : ObservableObject
