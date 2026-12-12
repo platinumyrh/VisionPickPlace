@@ -20,6 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\UnityBridge\UnityBridge.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- 用链接方式引用，不移动你放在 Zmotion\库文件 里的原件 -->
     <Compile Include="..\Zmotion\库文件\Zmcaux.cs" Link="Motion\Zmcaux.cs" />
     <None Include="..\Zmotion\库文件\zauxdll.dll" Link="zauxdll.dll" CopyToOutputDirectory="PreserveNewest" />

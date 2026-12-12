@@ -50,6 +50,12 @@
             <TextBlock Text="检测结果" Foreground="#8B949E" Margin="0,16,0,4"/>
             <TextBlock x:Name="ResultText" Text="{Binding ResultText}" Foreground="#E6EDF3" TextWrapping="Wrap"/>
 
+            <TextBlock Text="Unity 仿真（把三轴反馈位置发给 Unity）" Foreground="#8B949E" Margin="0,16,0,4"/>
+            <Button x:Name="UnityButton" Content="{Binding UnityButtonText}" Width="150" Height="30"
+                    HorizontalAlignment="Left" Command="{Binding ToggleUnitySimulationCommand}"/>
+            <TextBlock x:Name="UnityStatusText" Text="{Binding UnityStatus}" Foreground="#E6EDF3"
+                       Margin="0,6,0,0" TextWrapping="Wrap"/>
+
             <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,16,0,0"
                        Text="本页只读：位置和运动状态从控制器读，图像由仿真相机按当前 X/Y 轴位置拍，不下发任何指令。刷新间隔 200 ms（约 5 次/秒，非硬实时）。"/>
         </StackPanel>

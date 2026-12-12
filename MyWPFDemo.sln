@@ -1,9 +1,13 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
-VisualStudioVersion = 17.14.36429.23 d17.14
+VisualStudioVersion = 17.14.36429.23
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MyWPFDemo", "MyWPFDemo\MyWPFDemo.csproj", "{FAFD24C5-53AA-4AC8-BA93-BD99B9837F55}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Unity仿真", "Unity仿真", "{CB1EBBE3-6E93-9D4B-B845-E8E10A0F9831}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UnityBridge", "UnityBridge\UnityBridge.csproj", "{8EBEC2AE-5DC4-41E1-9637-ECB2503B8B36}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -15,9 +19,16 @@ Global
 		{FAFD24C5-53AA-4AC8-BA93-BD99B9837F55}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{FAFD24C5-53AA-4AC8-BA93-BD99B9837F55}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{FAFD24C5-53AA-4AC8-BA93-BD99B9837F55}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8EBEC2AE-5DC4-41E1-9637-ECB2503B8B36}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8EBEC2AE-5DC4-41E1-9637-ECB2503B8B36}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8EBEC2AE-5DC4-41E1-9637-ECB2503B8B36}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8EBEC2AE-5DC4-41E1-9637-ECB2503B8B36}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{8EBEC2AE-5DC4-41E1-9637-ECB2503B8B36} = {CB1EBBE3-6E93-9D4B-B845-E8E10A0F9831}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {FB8F93EF-9E3E-4527-BA06-4B73BE073EA3}
