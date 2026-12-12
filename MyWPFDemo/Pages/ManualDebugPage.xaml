@@ -98,6 +98,61 @@
                                    Text="「读取」把控制器里的速度、加速度、减速度读出来填进输入框；「写入」只写加速度和减速度，速度在「单轴」页随移动指令一起写入。"/>
                     </StackPanel>
                 </TabItem>
+
+                <TabItem Header="插补" Foreground="#E6EDF3">
+                    <StackPanel Margin="8,12,8,8">
+                        <TextBlock Text="参与轴（至少两个，排在最前的为主轴）" Foreground="#8B949E" Margin="0,0,0,4"/>
+                        <StackPanel Orientation="Horizontal">
+                            <CheckBox x:Name="UseXBox" Content="X" Foreground="#C9D1D9" IsChecked="{Binding UseX}" Margin="0,0,16,0"/>
+                            <CheckBox x:Name="UseYBox" Content="Y" Foreground="#C9D1D9" IsChecked="{Binding UseY}" Margin="0,0,16,0"/>
+                            <CheckBox x:Name="UseZBox" Content="Z" Foreground="#C9D1D9" IsChecked="{Binding UseZ}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="插补速度（写入主轴）" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="InterpSpeedBox" Width="70" Height="30" Margin="6,0,0,0"
+                                     Text="{Binding InterpSpeedText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+
+                        <TextBlock Text="直线插补：目标位置（绝对）" Foreground="#8B949E" Margin="0,12,0,4"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="X" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="GoalXBox" Width="70" Height="30" Margin="6,0,12,0"
+                                     Text="{Binding GoalXText, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Text="Y" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="GoalYBox" Width="70" Height="30" Margin="6,0,12,0"
+                                     Text="{Binding GoalYText, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Text="Z" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="GoalZBox" Width="70" Height="30" Margin="6,0,0,0"
+                                     Text="{Binding GoalZText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <Button x:Name="LineInterpButton" Content="直线插补" Width="120" Height="30" Margin="0,8,0,0"
+                                HorizontalAlignment="Left" Command="{Binding LineInterpCommand}"/>
+
+                        <TextBlock Text="三点圆弧：X、Y 两轴，起点是当前位置" Foreground="#8B949E" Margin="0,14,0,4"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="中间点 X" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="MidXBox" Width="70" Height="30" Margin="6,0,12,0"
+                                     Text="{Binding MidXText, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Text="Y" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="MidYBox" Width="70" Height="30" Margin="6,0,0,0"
+                                     Text="{Binding MidYText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="终点 X" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="ArcEndXBox" Width="70" Height="30" Margin="6,0,12,0"
+                                     Text="{Binding ArcEndXText, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Text="Y" Foreground="#C9D1D9" VerticalAlignment="Center"/>
+                            <TextBox x:Name="ArcEndYBox" Width="70" Height="30" Margin="6,0,0,0"
+                                     Text="{Binding ArcEndYText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <Button x:Name="ArcInterpButton" Content="三点圆弧" Width="120" Height="30" Margin="0,8,0,0"
+                                HorizontalAlignment="Left" Command="{Binding ArcInterpCommand}"/>
+
+                        <TextBlock x:Name="InterpText" Text="{Binding InterpText}" Foreground="#E6EDF3" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,12,0,0"
+                                   Text="上位机只给终点，圆弧另加一个中间点；控制器每个插补周期算出各轴此刻位置，轨迹精度由控制器保证，与上位机刷新快慢无关。&#10;&#10;插补的合成速度取主轴（轴列表第一个）的 SPEED，各轴实际速度是它的分速度，所以这里只写主轴速度。&#10;&#10;三点圆弧不能画整圆；三点共线时圆弧定不出来，轨迹会出错。下发前请先等表格显示「停止」。"/>
+                    </StackPanel>
+                </TabItem>
             </TabControl>
         </StackPanel>
 

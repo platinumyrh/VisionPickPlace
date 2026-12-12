@@ -178,5 +178,13 @@ namespace MyWPFDemo.Service
 
             return zmcaux.ZAux_Direct_MoveAbs(_handle, axes.Length, axes, positions);
         }
+
+        // 绝对三点圆弧：当前位置、中间点、终点三点定圆弧；手册规定只用轴列表的前两个轴
+        public static int MoveArc3Abs(int[] axes, float mid1, float mid2, float end1, float end2)
+        {
+            if (_handle == IntPtr.Zero) return -1;
+
+            return zmcaux.ZAux_Direct_MoveCirc2Abs(_handle, axes.Length, axes, mid1, mid2, end1, end2);
+        }
     }
 }

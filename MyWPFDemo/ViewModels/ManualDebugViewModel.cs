@@ -58,6 +58,42 @@ namespace MyWPFDemo.ViewModels
         private string _paramText = "";
 
         [ObservableProperty]
+        private bool _useX = true;
+
+        [ObservableProperty]
+        private bool _useY = true;
+
+        [ObservableProperty]
+        private bool _useZ;
+
+        [ObservableProperty]
+        private string _goalXText = "100";
+
+        [ObservableProperty]
+        private string _goalYText = "50";
+
+        [ObservableProperty]
+        private string _goalZText = "0";
+
+        [ObservableProperty]
+        private string _midXText = "50";
+
+        [ObservableProperty]
+        private string _midYText = "50";
+
+        [ObservableProperty]
+        private string _arcEndXText = "100";
+
+        [ObservableProperty]
+        private string _arcEndYText = "0";
+
+        [ObservableProperty]
+        private string _interpSpeedText = "50";
+
+        [ObservableProperty]
+        private string _interpText = "";
+
+        [ObservableProperty]
         private string _monitorText = "";
 
         // 连接上以后 IP 就不该再改了
@@ -82,6 +118,8 @@ namespace MyWPFDemo.ViewModels
             DisableAxisCommand.NotifyCanExecuteChanged();
             ReadParamsCommand.NotifyCanExecuteChanged();
             WriteParamsCommand.NotifyCanExecuteChanged();
+            LineInterpCommand.NotifyCanExecuteChanged();
+            ArcInterpCommand.NotifyCanExecuteChanged();
         }
 
         // 页面加载时调：按当前连接状态恢复显示，并决定要不要开始刷新
@@ -118,6 +156,7 @@ namespace MyWPFDemo.ViewModels
             MoveText = "";
             ActionText = "";
             ParamText = "";
+            InterpText = "";
             ShowUnavailable("未连接");
         }
 
@@ -260,6 +299,88 @@ namespace MyWPFDemo.ViewModels
             ParamText = error == 0
                 ? $"轴 {SelectedAxis} 已写入：加速度 {accel}、减速度 {decel}（速度在「单轴」页随移动指令一起写入）"
                 : $"写入减速度失败，错误码 {error}";
+        }
+
+        // 直线插补：勾选的轴按 X、Y、Z 顺序组成轴列表，列表第一个就是主轴，速度只写主轴
+        [RelayCommand(CanExecute = nameof(CanOperate))]
+        private void LineInterp()
+        {
+            var axes = new List<int>();
+            var positions = new List<float>();
+
+            if (UseX && !TryAddAxis(axes, positions, MotionService.AxisX, GoalXText, "X")) return;
+            if (UseY && !TryAddAxis(axes, positions, MotionService.AxisY, GoalYText, "Y")) return;
+            if (UseZ && !TryAddAxis(axes, positions, MotionService.AxisZ, GoalZText, "Z")) return;
+
+            if (axes.Count < 2)
+            {
+                InterpText = "插补至少要两个轴，请勾选 X、Y、Z 中的两个或三个";
+                return;
+            }
+
+            if (!float.TryParse(InterpSpeedText, out float speed) || !float.IsFinite(speed) || speed <= 0)
+            {
+                InterpText = "插补速度必须是大于 0 的数";
+                return;
+            }
+
+            int error = MotionService.SetSpeed(axes[0], speed);
+            if (error != 0)
+            {
+                InterpText = $"设置主轴速度失败，错误码 {error}";
+                return;
+            }
+
+            error = MotionService.MoveAbs(axes.ToArray(), positions.ToArray());
+            InterpText = error == 0
+                ? $"已下发直线插补：轴 {string.Join("、", axes)} → {string.Join("、", positions)}，主轴 {axes[0]} 速度 {speed}"
+                : $"直线插补失败，错误码 {error}";
+        }
+
+        // 三点圆弧：手册规定只用轴列表前两个轴，所以固定 X、Y；起点是当前位置
+        [RelayCommand(CanExecute = nameof(CanOperate))]
+        private void ArcInterp()
+        {
+            if (!float.TryParse(MidXText, out float midX) || !float.IsFinite(midX) ||
+                !float.TryParse(MidYText, out float midY) || !float.IsFinite(midY) ||
+                !float.TryParse(ArcEndXText, out float endX) || !float.IsFinite(endX) ||
+                !float.TryParse(ArcEndYText, out float endY) || !float.IsFinite(endY))
+            {
+                InterpText = "中间点和终点必须都是有效数字";
+                return;
+            }
+
+            if (!float.TryParse(InterpSpeedText, out float speed) || !float.IsFinite(speed) || speed <= 0)
+            {
+                InterpText = "插补速度必须是大于 0 的数";
+                return;
+            }
+
+            int error = MotionService.SetSpeed(MotionService.AxisX, speed);
+            if (error != 0)
+            {
+                InterpText = $"设置主轴速度失败，错误码 {error}";
+                return;
+            }
+
+            error = MotionService.MoveArc3Abs(new[] { MotionService.AxisX, MotionService.AxisY }, midX, midY, endX, endY);
+            InterpText = error == 0
+                ? $"已下发三点圆弧：起点为 X、Y 当前位置，中间点 ({midX}, {midY})，终点 ({endX}, {endY})，主轴 X 速度 {speed}"
+                : $"三点圆弧失败，错误码 {error}";
+        }
+
+        // 解析失败时把提示写进 InterpText，返回 false 让调用方直接收手
+        private bool TryAddAxis(List<int> axes, List<float> positions, int axis, string text, string name)
+        {
+            if (!float.TryParse(text, out float value) || !float.IsFinite(value))
+            {
+                InterpText = $"{name} 轴目标位置不是有效数字";
+                return false;
+            }
+
+            axes.Add(axis);
+            positions.Add(value);
+            return true;
         }
 
         private bool CanConnect() => !MotionService.IsConnected;
