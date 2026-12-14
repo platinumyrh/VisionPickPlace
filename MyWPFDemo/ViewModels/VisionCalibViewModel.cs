@@ -1,94 +1,174 @@
+using System.IO;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MyWPFDemo.Models;
 using MyWPFDemo.Service;
-using MyWPFDemo.Vision;
+using OpenCvSharp;
 using OpenCvSharp.WpfExtensions;
 
 namespace MyWPFDemo.ViewModels
 {
     public partial class VisionCalibViewModel : ObservableObject
     {
-        // 仿真设定：这台"虚拟相机"真实的像素当量，程序按它造图但标定时并不知道它
-        private const double TrueScale = 0.1;
-        private const double WorkpieceDiameterMm = 10.0;
+        private readonly CalibrationState _calibration;
+
+        private Mat? _source;
+        private string _fileName = "";
+        private string _loadError = "";
+        private string _detectError = "";
+        private CircleResult? _circle;
 
         [ObservableProperty]
         private string _realDiameter = "20.00";
 
         [ObservableProperty]
-        private string _resultText = "";
+        private BitmapSource? _sourceImage;
 
         [ObservableProperty]
-        private BitmapSource? _calibImage;
+        private string _resultText = "请先选择一张 Unity 保存的标定图片";
 
         [ObservableProperty]
-        private BitmapSource? _workImage;
+        private string _savedText = "";
+
+        // 标定板一般是白底黑圆；Unity 场景里反过来就取消勾选，二值化方向反了会把背景当成圆
+        [ObservableProperty]
+        private bool _isDarkObject = true;
+
+        // 选图对话框由页面提供，视图模型只拿路径
+        public Func<string?>? PickImagePath { get; set; }
+
+        public bool CanSave => TryGetMmPerPx(out _);
+
+        public VisionCalibViewModel(CalibrationState calibration)
+        {
+            _calibration = calibration;
+            SavedText = DescribeSaved();
+        }
+
+        partial void OnRealDiameterChanged(string value) => UpdateResult();
+
+        partial void OnIsDarkObjectChanged(bool value) => Detect();
 
         [RelayCommand]
-        private void Run()
+        private void SelectImage()
         {
-            if (!double.TryParse(RealDiameter, out double calibMm) || calibMm <= 0)
+            string? path = PickImagePath?.Invoke();
+            if (path == null) return;
+
+            ClearImage();
+
+            Mat image;
+            try
             {
-                ResultText = "请输入大于 0 的标定圆真实直径（mm）";
+                // 按字节解码，路径里有中文或空格也能读
+                image = Cv2.ImDecode(File.ReadAllBytes(path), ImreadModes.Color);
+            }
+            catch (Exception e)
+            {
+                _loadError = $"图像无法读取：{e.Message}";
+                UpdateResult();
                 return;
             }
 
-            double calibDiameterPx = calibMm / TrueScale;
-            if (calibDiameterPx > 240)
+            if (image.Empty())
             {
-                ResultText = $"直径 {calibMm:F2} mm 在图上要占 {calibDiameterPx:F0} px，超出图像范围，请填小一点的值";
+                image.Dispose();
+                _loadError = "图像无法读取：不是受支持的图片格式，或文件内容已损坏";
+                UpdateResult();
                 return;
             }
 
-            // 1) 拍标定板：真实直径已知，按真实当量算出图上该画多大
-            using var calibSource = TestImageFactory.CreateTestImage(
-                400, 280, 200, 140, (float)(calibDiameterPx / 2), whiteBackground: true);
-            var calib = VisionService.Run(calibSource, darkObject: true);
-
-            if (calib.Circle == null)
-            {
-                ResultText = "标定板里没找到圆";
-                calib.Debug.Dispose();
-                calib.Binary.Dispose();
-                return;
-            }
-
-            // 2) 像素当量 = 真实尺寸 ÷ 图上尺寸
-            double mmPerPx = calibMm / calib.Circle.Diameter;
-
-            // 3) 拍一个工件，用刚标出的当量把像素换算回毫米，和它的真实值比
-            using var workSource = TestImageFactory.CreateTestImage(
-                400, 280, 200, 140, (float)(WorkpieceDiameterMm / TrueScale / 2));
-            var work = VisionService.Run(workSource);
-
-            CalibImage = calib.Debug.ToBitmapSource();
-            calib.Debug.Dispose();
-            calib.Binary.Dispose();
-
-            if (work.Circle == null)
-            {
-                ResultText = "工件里没找到圆";
-                work.Debug.Dispose();
-                work.Binary.Dispose();
-                return;
-            }
-
-            WorkImage = work.Debug.ToBitmapSource();
-            work.Debug.Dispose();
-            work.Binary.Dispose();
-
-            double measuredMm = work.Circle.Diameter * mmPerPx;
-            double errorMm = measuredMm - WorkpieceDiameterMm;
-            double errorPercent = errorMm / WorkpieceDiameterMm * 100;
-
-            ResultText =
-                $"标定圆：真实 {calibMm:F2} mm，图上 {calib.Circle.Diameter:F1} px\n" +
-                $"像素当量：{mmPerPx:F5} mm/px\n" +
-                $"（仿真设定值 {TrueScale:F5}，标定误差 {mmPerPx - TrueScale:+0.00000;-0.00000}）\n\n" +
-                $"工件：真实 {WorkpieceDiameterMm:F2} mm\n" +
-                $"图上 {work.Circle.Diameter:F1} px → 换算 {measuredMm:F3} mm\n" +
-                $"误差 {errorMm:+0.000;-0.000} mm（{errorPercent:+0.00;-0.00}%）";
+            _source = image;
+            _fileName = Path.GetFileName(path);
+            SourceImage = image.ToBitmapSource();
+            Detect();
         }
+
+        [RelayCommand(CanExecute = nameof(CanSave))]
+        private void Save()
+        {
+            if (!TryGetMmPerPx(out double mmPerPx)) return;
+
+            _calibration.MmPerPx = mmPerPx;
+            CalibrationStore.Save(_calibration);
+            SavedText = DescribeSaved();
+        }
+
+        private void ClearImage()
+        {
+            _source?.Dispose();
+            _source = null;
+            _circle = null;
+            _loadError = "";
+            _detectError = "";
+            _fileName = "";
+            SourceImage = null;
+        }
+
+        private void Detect()
+        {
+            _circle = null;
+            _detectError = "";
+
+            if (_source != null)
+            {
+                var vision = VisionService.Run(_source, IsDarkObject);
+                _circle = vision.Circle;
+                _detectError = vision.Message;
+                vision.Debug.Dispose();
+                vision.Binary.Dispose();
+            }
+
+            UpdateResult();
+        }
+
+        private bool TryGetRealDiameter(out double realMm) =>
+            double.TryParse(RealDiameter, out realMm) && realMm > 0;
+
+        private bool TryGetMmPerPx(out double mmPerPx)
+        {
+            mmPerPx = 0;
+            if (_circle == null || _circle.Diameter <= 0 || !TryGetRealDiameter(out double realMm)) return false;
+
+            mmPerPx = realMm / _circle.Diameter;
+            return true;
+        }
+
+        private void UpdateResult()
+        {
+            if (_source == null)
+            {
+                ResultText = _loadError != "" ? _loadError : "请先选择一张 Unity 保存的标定图片";
+            }
+            else if (_circle == null)
+            {
+                ResultText = $"{DescribeImage()}\n未检测到标定圆：{_detectError}";
+            }
+            else if (!TryGetRealDiameter(out double realMm) || _circle.Diameter <= 0)
+            {
+                ResultText =
+                    $"{DescribeImage()}\n" +
+                    $"圆心 ({_circle.CenterX:F1}, {_circle.CenterY:F1}) px\n" +
+                    $"像素直径 {_circle.Diameter:F1} px\n\n" +
+                    "请输入大于 0 的标定圆实际直径（mm）";
+            }
+            else
+            {
+                ResultText =
+                    $"{DescribeImage()}\n" +
+                    $"圆心 ({_circle.CenterX:F1}, {_circle.CenterY:F1}) px\n" +
+                    $"像素直径 {_circle.Diameter:F1} px\n" +
+                    $"实际直径 {realMm:F2} mm\n" +
+                    $"像素当量 {realMm / _circle.Diameter:F5} mm/px";
+            }
+
+            SaveCommand.NotifyCanExecuteChanged();
+        }
+
+        private string DescribeImage() => $"{_fileName}（{_source!.Width}×{_source.Height}）";
+
+        private string DescribeSaved() =>
+            _calibration.MmPerPx is double saved ? $"已保存的像素当量：{saved:F5} mm/px" : "尚未保存像素当量";
     }
 }

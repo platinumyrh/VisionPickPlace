@@ -10,7 +10,7 @@ namespace MyWPFDemo.ViewModels
 
         public CalibrationViewModel(CalibrationState calibration) : base("标定")
         {
-            PixelScale = new VisionCalibViewModel();
+            PixelScale = new VisionCalibViewModel(calibration);
             NinePoint = new NinePointViewModel(calibration);
         }
     }

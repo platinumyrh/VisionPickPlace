@@ -7,30 +7,40 @@
             <Grid Margin="0,12,0,0" DataContext="{Binding PixelScale}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="320"/>
+                    <ColumnDefinition Width="340"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0">
-                    <TextBlock Text="标定板（白底黑圆，真实直径 = 你填的值）" Foreground="#C9D1D9" Margin="0,0,0,4"/>
-                    <Image x:Name="CalibImage" Source="{Binding CalibImage}" Stretch="None" HorizontalAlignment="Left"/>
-
-                    <TextBlock Text="待测工件（黑底白圆，真实直径 10.00 mm）" Foreground="#C9D1D9" Margin="0,12,0,4"/>
-                    <Image x:Name="WorkImage" Source="{Binding WorkImage}" Stretch="None" HorizontalAlignment="Left"/>
+                    <TextBlock Text="载入的标定图片（Unity 相机导出）" Foreground="#C9D1D9" Margin="0,0,0,4"/>
+                    <Border BorderBrush="#30363D" BorderThickness="1" Background="#0D1117" HorizontalAlignment="Left">
+                        <Image Source="{Binding SourceImage}" Width="560" Stretch="Uniform"/>
+                    </Border>
                 </StackPanel>
 
-                <StackPanel Grid.Column="1">
-                    <TextBlock Text="标定圆真实直径（mm）" Foreground="#8B949E"/>
-                    <TextBox x:Name="RealDiameterBox" Height="30" Margin="0,4,0,12"
-                             Text="{Binding RealDiameter, UpdateSourceTrigger=PropertyChanged}"/>
+                <ScrollViewer Grid.Column="1" Margin="16,0,0,0"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Button Content="选择图片…" Width="160" Height="36" HorizontalAlignment="Left"
+                                Command="{Binding SelectImageCommand}"/>
 
-                    <Button x:Name="RunButton" Content="标定并验证" Height="36" Command="{Binding RunCommand}"/>
+                        <TextBlock Text="标定圆实际直径（mm）" Foreground="#8B949E" Margin="0,16,0,0"/>
+                        <TextBox Height="30" Margin="0,4,0,0"
+                                 Text="{Binding RealDiameter, UpdateSourceTrigger=PropertyChanged}"/>
 
-                    <TextBlock Text="结果" Foreground="#8B949E" Margin="0,16,0,4"/>
-                    <TextBlock x:Name="ResultText" Text="{Binding ResultText}" Foreground="#E6EDF3" FontSize="14" TextWrapping="Wrap"/>
+                        <CheckBox Content="标定圆比背景暗" IsChecked="{Binding IsDarkObject}"
+                                  Foreground="#C9D1D9" Margin="0,12,0,0"/>
 
-                    <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,16,0,0"
-                               Text="仿真设定：这台虚拟相机的真实像素当量是 0.1 mm/px。真实设备上这个数由镜头和安装高度决定，程序并不知道它，标定就是把它测出来。&#10;&#10;流程：拍一张已知真实直径的圆 → 量它在图上占多少像素 → 相除得到 mm/px → 再用这个当量去量另一个工件，看换算出的毫米和它真实值差多少。"/>
-                </StackPanel>
+                        <TextBlock Text="结果" Foreground="#8B949E" Margin="0,16,0,4"/>
+                        <TextBlock Text="{Binding ResultText}" Foreground="#E6EDF3" FontSize="14" TextWrapping="Wrap"/>
+
+                        <Button Content="确认保存像素当量" Width="160" Height="36" Margin="0,16,0,0"
+                                HorizontalAlignment="Left" Command="{Binding SaveCommand}"/>
+                        <TextBlock Text="{Binding SavedText}" Foreground="#8B949E" Margin="0,8,0,0" TextWrapping="Wrap"/>
+
+                        <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,16,0,0"
+                                   Text="流程：选一张 Unity 保存的标定图片 → 填这个圆的实际直径 → 上位机用现有视觉逻辑量出它在图上占多少像素 → 相除得到 mm/px → 确认后写进 calibration.json，重启仍然有效。&#10;&#10;图片读不出来、没检测到圆或直径填得不对时不会改动已保存的标定结果。"/>
+                    </StackPanel>
+                </ScrollViewer>
             </Grid>
         </TabItem>
 
