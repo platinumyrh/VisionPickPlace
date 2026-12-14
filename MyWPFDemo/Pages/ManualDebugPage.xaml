@@ -362,6 +362,19 @@
                                     <TextBlock Foreground="#8B949E" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
                                                Text="按住才动，松开即停。点动、点位、绝对定位共用控制器的 SPEED，下发时各自写入自己的速度。"/>
 
+                                    <TextBlock Text="传送带连续运行" Foreground="#8B949E" FontSize="12" Margin="0,8,0,2"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="运行速度" Style="{StaticResource Label}" Width="64"/>
+                                        <TextBox Style="{StaticResource Field}" Width="60"
+                                                 Text="{Binding ConveyorSpeedText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <Button Content="{Binding ConveyorButtonText}" Style="{StaticResource Action}" Width="110" Margin="8,2,0,2"
+                                                Command="{Binding ToggleConveyorRunCommand}"/>
+                                    </StackPanel>
+                                    <TextBlock Foreground="#8B949E" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                                               Text="轴 3 发一次 VMOVE 就一直走，再点一次发 CANCEL 停，切页不会停。速度单位 units/s，按 1000 unit = 1 mm 时数值就是 mm/s。位置超过 2000 时上位机把指令坐标写回 0，电机不停。"/>
+                                    <TextBlock Text="{Binding ConveyorText}" Foreground="#E6EDF3"
+                                               FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"/>
+
                                     <TextBlock Text="定位" Foreground="#8B949E" FontSize="12" Margin="0,8,0,2"/>
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton Content="绝对运动" Style="{StaticResource Choice}" GroupName="SingleMoveMode"

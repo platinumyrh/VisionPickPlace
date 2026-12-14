@@ -26,6 +26,9 @@ namespace MyWPFDemo.ViewModels
         // 每次往返要占 4 条缓冲指令，控制器缓冲一般是 4096 段（型号不同会变），次数封顶留足余量
         private const int MaxReciprocateCount = 200;
 
+        // 传送带连续运行时位置一直涨，涨到这个值就把指令坐标清零，免得数值越涨越大
+        private const float ConveyorWrapPosition = 2000f;
+
         public ObservableCollection<IoInputPoint> InputPoints { get; } = new(
             Enumerable.Range(0, IoCount).Select(i => new IoInputPoint { Index = i, Name = $"IN{i}" }));
 
@@ -170,6 +173,20 @@ namespace MyWPFDemo.ViewModels
 
         private bool _isJogging;
 
+        // 传送带连续运行：仿真联调时让轴 3 一直走，Unity 那边的皮带才有速度
+        [ObservableProperty]
+        private string _conveyorSpeedText = "200";
+
+        [ObservableProperty]
+        private string _conveyorButtonText = "启动连续运行";
+
+        [ObservableProperty]
+        private string _conveyorText = "";
+
+        private bool _isConveyorRunning;
+
+        private CancellationTokenSource? _conveyorToken;
+
         [ObservableProperty]
         private string _homeSpeedText = "300";
 
@@ -291,6 +308,7 @@ namespace MyWPFDemo.ViewModels
             StopReciprocateCommand.NotifyCanExecuteChanged();
             StartSyncCommand.NotifyCanExecuteChanged();
             StopSyncCommand.NotifyCanExecuteChanged();
+            ToggleConveyorRunCommand.NotifyCanExecuteChanged();
             SetOutputCommand.NotifyCanExecuteChanged();
         }
 
@@ -370,6 +388,10 @@ namespace MyWPFDemo.ViewModels
         private void Disconnect()
         {
             _timer.Stop();
+
+            // 断开前停止所有轴，避免连续运动在控制器端继续运行。
+            MotionService.StopAxes(MotionService.Axes.Select(axis => axis.Axis).ToArray());
+
             int error = MotionService.Disconnect();
             IsConnected = MotionService.IsConnected;
             ConnectText = $"已断开（返回值 {error}）";
@@ -380,7 +402,9 @@ namespace MyWPFDemo.ViewModels
             HomeText = "";
             ReciprocateText = "";
             SyncText = "";
+            ConveyorText = "";
             _isJogging = false;
+            ResetConveyorRun();
             ShowUnavailable("未连接");
         }
 
@@ -526,6 +550,7 @@ namespace MyWPFDemo.ViewModels
         private void EmergencyStop()
         {
             int error = MotionService.RapidStop();
+            ResetConveyorRun();
             ActionText = error == 0
                 ? "已下发急停：取消当前运动和缓冲运动。等表格显示「停止」再下发移动；若此前点过暂停，需再点一次急停才能解除暂停状态"
                 : $"急停失败，错误码 {error}";
@@ -568,6 +593,9 @@ namespace MyWPFDemo.ViewModels
         {
             if (!MotionService.IsConnected) return;
 
+            // 轴 3 被点动接管后，连续运行就不成立了，开关状态跟着复位
+            if (SelectedAxis == MotionService.AxisConveyor && _isConveyorRunning) ResetConveyorRun();
+
             if (!float.TryParse(JogSpeedText, out float speed) || !float.IsFinite(speed) || speed <= 0)
             {
                 MoveText = "点动速度必须是大于 0 的数";
@@ -597,6 +625,83 @@ namespace MyWPFDemo.ViewModels
 
             int error = MotionService.StopAxis(SelectedAxis);
             MoveText = error == 0 ? $"轴 {SelectedAxis} 点动已停止" : $"停止点动失败，错误码 {error}";
+        }
+
+        // 传送带轴发一次 VMOVE 就一直走，再点一次发 CANCEL 停；切页不会停它，
+        // 这样可以开着它切到实时监控页看 Unity 的皮带
+        [RelayCommand(CanExecute = nameof(CanOperate))]
+        private void ToggleConveyorRun()
+        {
+            if (_isConveyorRunning)
+            {
+                int stopError = MotionService.StopAxis(MotionService.AxisConveyor);
+                if (stopError != 0)
+                {
+                    ConveyorText = $"停止传送带失败，错误码 {stopError}";
+                    return;
+                }
+
+                ResetConveyorRun();
+                ConveyorText = "传送带已停止";
+                return;
+            }
+
+            if (!float.TryParse(ConveyorSpeedText, out float speed) || !float.IsFinite(speed) || speed <= 0)
+            {
+                ConveyorText = "传送带速度必须是大于 0 的数";
+                return;
+            }
+
+            int error = MotionService.SetSpeed(MotionService.AxisConveyor, speed);
+            if (error != 0)
+            {
+                ConveyorText = $"设置传送带速度失败，错误码 {error}";
+                return;
+            }
+
+            error = MotionService.StartJog(MotionService.AxisConveyor, 1);
+            if (error != 0)
+            {
+                ConveyorText = $"启动传送带失败，错误码 {error}";
+                return;
+            }
+
+            _isConveyorRunning = true;
+            ConveyorButtonText = "停止连续运行";
+            ConveyorText = $"传送带（轴 3）正在连续运行，速度 {speed}，位置超过 {ConveyorWrapPosition} 自动清零";
+
+            _conveyorToken = new CancellationTokenSource();
+            _ = Task.Run(() => WrapConveyorPositionAsync(_conveyorToken.Token));
+        }
+
+        private void ResetConveyorRun()
+        {
+            _isConveyorRunning = false;
+            ConveyorButtonText = "启动连续运行";
+            _conveyorToken?.Cancel();
+            _conveyorToken = null;
+        }
+
+        // 连续运行期间看着轴 3 的指令位置，过软限位就写回 0；只改坐标偏移，电机不停。
+        // 放在后台任务里跑，切到别的页面时也继续看着
+        private static async Task WrapConveyorPositionAsync(CancellationToken token)
+        {
+            try
+            {
+                while (!token.IsCancellationRequested)
+                {
+                    await Task.Delay(100, token);
+
+                    if (MotionService.GetAxisPos(MotionService.AxisConveyor, out float position) == 0 &&
+                        position >= ConveyorWrapPosition)
+                    {
+                        MotionService.SetDpos(MotionService.AxisConveyor, 0);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
         }
 
         // 回零前把这一组参数写进控制器，任何一步失败就停在那一步
