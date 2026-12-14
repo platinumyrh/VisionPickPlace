@@ -34,7 +34,8 @@ namespace MyWPFDemo.ViewModels
         [ObservableProperty]
         private string _refreshText = "";
 
-        private const int UnityPort = 9000;
+        private const int UnityPositionPort = 9000;
+        private const int UnityImagePort = 9001;
 
         private CancellationTokenSource? _unityToken;
 
@@ -46,6 +47,26 @@ namespace MyWPFDemo.ViewModels
 
         [ObservableProperty]
         private string _unityStatus = "未开启";
+
+        [ObservableProperty]
+        private string _positionLinkStatus = "位置链路：未监听";
+
+        [ObservableProperty]
+        private string _imageLinkStatus = "图像链路：未监听";
+
+        [ObservableProperty]
+        private BitmapSource? _flyShotImage;
+
+        [ObservableProperty]
+        private string _flyShotText = "未收到飞拍图";
+
+        // Unity 场景里工件比背景暗就勾上；二值化方向反了会把整个背景当成工件
+        [ObservableProperty]
+        private bool _isDarkWorkpiece = true;
+
+        private int _flyShotFrames;
+
+        private int _badFlyShotFrames;
 
         public MonitorViewModel() : base("实时监控")
         {
@@ -63,7 +84,7 @@ namespace MyWPFDemo.ViewModels
             _timer.Stop();
         }
 
-        // 开和关同一个按钮：开着再点就是关；关闭只发取消信号，界面状态由发帧任务收尾时统一复位
+        // 开和关同一个按钮：开着再点就是关；关闭只发取消信号，界面状态由服务任务收尾时统一复位
         [RelayCommand]
         private void ToggleUnitySimulation()
         {
@@ -79,37 +100,93 @@ namespace MyWPFDemo.ViewModels
                 return;
             }
 
-            var server = new PositionServer(UnityPort, MotionService.TryReadAxes);
-            server.Message += message => Application.Current.Dispatcher.Invoke(() => UnityStatus = message);
+            var positionServer = new PositionServer(UnityPositionPort, MotionService.TryReadAxes);
+            positionServer.Message += message => Application.Current.Dispatcher.Invoke(() => PositionLinkStatus = message);
+
+            var imageServer = new ImageServer(UnityImagePort);
+            imageServer.Message += message => Application.Current.Dispatcher.Invoke(() => ImageLinkStatus = message);
+            imageServer.FrameReceived += frame =>
+            {
+                // 转 Mat 和识别在收帧线程做，界面只接结果；识别慢的时候由 Unity 那边 4 帧的发送队列兜着
+                VisionService.TryRunMono8(frame.Pixels, frame.Width, frame.Height, IsDarkWorkpiece,
+                    out VisionResult? vision, out string error);
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    ImageLinkStatus = $"图像链路：已连接，最近收帧 {DateTime.Now:HH:mm:ss.fff}";
+                    ShowFlyShot(frame, vision, error);
+                });
+            };
 
             var token = new CancellationTokenSource();
             _unityToken = token;
             IsUnityRunning = true;
             UnityButtonText = "关闭 Unity 仿真";
             UnityStatus = "正在启动监听…";
+            PositionLinkStatus = "位置链路：正在启动监听 9000…";
+            ImageLinkStatus = "图像链路：正在启动监听 9001…";
 
-            _ = Task.Run(async () =>
+            _ = Task.Run(() => RunUnityServersAsync(positionServer, imageServer, token));
+        }
+
+        private async Task RunUnityServersAsync(PositionServer positionServer, ImageServer imageServer, CancellationTokenSource token)
+        {
+            async Task<string?> RunAsync(Func<CancellationToken, Task> run)
             {
-                string? error = null;
                 try
                 {
-                    await server.RunAsync(token.Token);
+                    await run(token.Token);
+                    return null;
                 }
                 catch (OperationCanceledException)
                 {
+                    return null;
                 }
                 catch (Exception e)
                 {
-                    error = e.Message;
+                    // 一个端口起不来就把另一个也停掉，否则它会一直挂着没人管
+                    token.Cancel();
+                    return e.Message;
                 }
+            }
 
-                Application.Current.Dispatcher.Invoke(() =>
-                {
-                    IsUnityRunning = false;
-                    UnityButtonText = "开启 Unity 仿真";
-                    UnityStatus = error == null ? "已关闭" : $"仿真服务出错：{error}";
-                });
+            var errors = await Task.WhenAll(
+                RunAsync(positionServer.RunAsync),
+                RunAsync(imageServer.RunAsync));
+
+            string? error = errors.FirstOrDefault(e => e != null);
+
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                IsUnityRunning = false;
+                UnityButtonText = "开启 Unity 仿真";
+                UnityStatus = error == null ? "已关闭" : $"仿真服务出错：{error}";
+                PositionLinkStatus = "位置链路：未监听";
+                ImageLinkStatus = "图像链路：未监听";
             });
+        }
+
+        // 飞拍图显示识别结果：轮廓、圆心、直径都画在图上，文字给具体数值；坏帧只计数不换图
+        private void ShowFlyShot(GrayImageFrame frame, VisionResult? vision, string error)
+        {
+            _flyShotFrames++;
+            var capturedAt = new DateTime(frame.CaptureTicks, DateTimeKind.Utc).ToLocalTime();
+            string info =
+                $"已收 {_flyShotFrames} 帧（坏帧 {_badFlyShotFrames}），最近接收 {DateTime.Now:HH:mm:ss.fff}\n" +
+                $"{frame.Width}×{frame.Height}，Mono8（format={frame.Format}，version={frame.Version}）\n" +
+                $"抓拍 {capturedAt:HH:mm:ss.fff}，皮带 {frame.BeltSpeed:F1} mm/s";
+
+            if (vision == null)
+            {
+                _badFlyShotFrames++;
+                FlyShotText = info + "\n" + error;
+                return;
+            }
+
+            FlyShotImage = vision.Debug.ToBitmapSource();
+            FlyShotText = info + "\n" + vision.Message;
+
+            vision.Debug.Dispose();
+            vision.Binary.Dispose();
         }
 
         // 只读：位置从控制器读，图由仿真相机按当前 X/Y 位置拍，界面不推算也不下发指令

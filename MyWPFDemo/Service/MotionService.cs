@@ -72,13 +72,17 @@ namespace MyWPFDemo.Service
             lock (_gate) return zmcaux.ZAux_Direct_GetMpos(_handle, axis, ref pos);
         }
 
-        // 三轴反馈位置一次读齐，任一轴读失败就返回 false，由调用方决定这一帧发不发
-        public static bool TryReadAxes(out float x, out float y, out float z)
+        // 三轴反馈位置和传送带反馈速度一次读齐，任一项读失败就返回 false，由调用方决定这一帧发不发
+        public static bool TryReadAxes(out float x, out float y, out float z, out float beltSpeed)
         {
             x = 0;
             y = 0;
             z = 0;
-            return GetMpos(AxisX, out x) == 0 && GetMpos(AxisY, out y) == 0 && GetMpos(AxisZ, out z) == 0;
+            beltSpeed = 0;
+            return GetMpos(AxisX, out x) == 0
+                && GetMpos(AxisY, out y) == 0
+                && GetMpos(AxisZ, out z) == 0
+                && GetMspeed(AxisConveyor, out beltSpeed) == 0;
         }
 
         // 命令速度 VP_SPEED：主轴返回插补合成速度，非主轴返回分速度，默认没有负值

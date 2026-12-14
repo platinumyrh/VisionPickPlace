@@ -15,49 +15,63 @@
             <TextBlock x:Name="RefreshText" Text="{Binding RefreshText}" Foreground="#8B949E" Margin="0,8,0,0"/>
         </StackPanel>
 
-        <StackPanel Grid.Column="1" Margin="16,0,0,0">
-            <TextBlock x:Name="ConnectText" Text="{Binding ConnectText}" Foreground="#E6EDF3" FontSize="16"/>
+        <ScrollViewer Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <TextBlock x:Name="ConnectText" Text="{Binding ConnectText}" Foreground="#E6EDF3" FontSize="16"/>
 
-            <TextBlock Text="四轴实时位置" Foreground="#8B949E" Margin="0,16,0,4"/>
-            <DataGrid x:Name="AxisGrid" AutoGenerateColumns="False" IsReadOnly="True"
-                      ItemsSource="{Binding AxisRows}"
-                      CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
-                      CanUserSortColumns="False" HeadersVisibility="Column" RowHeight="40"
-                      Background="#252A31" Foreground="#E6EDF3" RowBackground="#252A31"
-                      AlternatingRowBackground="#2E343C" BorderBrush="#3A424D" GridLinesVisibility="Horizontal"
-                      HorizontalGridLinesBrush="#3A424D" HorizontalScrollBarVisibility="Auto">
-                <DataGrid.ColumnHeaderStyle>
-                    <Style TargetType="DataGridColumnHeader">
-                        <Setter Property="Background" Value="#171A1F"/>
-                        <Setter Property="Foreground" Value="#C9D1D9"/>
-                        <Setter Property="Padding" Value="8"/>
-                    </Style>
-                </DataGrid.ColumnHeaderStyle>
-                <DataGrid.CellStyle>
-                    <Style TargetType="DataGridCell">
-                        <Setter Property="Padding" Value="8,0"/>
-                        <Setter Property="VerticalContentAlignment" Value="Center"/>
-                    </Style>
-                </DataGrid.CellStyle>
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="轴号" Binding="{Binding Axis}" Width="55"/>
-                    <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="75"/>
-                    <DataGridTextColumn Header="位置 DPOS" Binding="{Binding Position}" Width="*"/>
-                    <DataGridTextColumn Header="运动状态" Binding="{Binding State}" Width="85"/>
-                </DataGrid.Columns>
-            </DataGrid>
+                <TextBlock Text="四轴实时位置" Foreground="#8B949E" Margin="0,16,0,4"/>
+                <DataGrid x:Name="AxisGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                          ItemsSource="{Binding AxisRows}"
+                          CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                          CanUserSortColumns="False" HeadersVisibility="Column" RowHeight="40"
+                          Background="#252A31" Foreground="#E6EDF3" RowBackground="#252A31"
+                          AlternatingRowBackground="#2E343C" BorderBrush="#3A424D" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="#3A424D" HorizontalScrollBarVisibility="Auto">
+                    <DataGrid.ColumnHeaderStyle>
+                        <Style TargetType="DataGridColumnHeader">
+                            <Setter Property="Background" Value="#171A1F"/>
+                            <Setter Property="Foreground" Value="#C9D1D9"/>
+                            <Setter Property="Padding" Value="8"/>
+                        </Style>
+                    </DataGrid.ColumnHeaderStyle>
+                    <DataGrid.CellStyle>
+                        <Style TargetType="DataGridCell">
+                            <Setter Property="Padding" Value="8,0"/>
+                            <Setter Property="VerticalContentAlignment" Value="Center"/>
+                        </Style>
+                    </DataGrid.CellStyle>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="轴号" Binding="{Binding Axis}" Width="55"/>
+                        <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="75"/>
+                        <DataGridTextColumn Header="位置 DPOS" Binding="{Binding Position}" Width="*"/>
+                        <DataGridTextColumn Header="运动状态" Binding="{Binding State}" Width="85"/>
+                    </DataGrid.Columns>
+                </DataGrid>
 
-            <TextBlock Text="检测结果" Foreground="#8B949E" Margin="0,16,0,4"/>
-            <TextBlock x:Name="ResultText" Text="{Binding ResultText}" Foreground="#E6EDF3" TextWrapping="Wrap"/>
+                <TextBlock Text="检测结果" Foreground="#8B949E" Margin="0,16,0,4"/>
+                <TextBlock x:Name="ResultText" Text="{Binding ResultText}" Foreground="#E6EDF3" TextWrapping="Wrap"/>
 
-            <TextBlock Text="Unity 仿真（把三轴反馈位置发给 Unity）" Foreground="#8B949E" Margin="0,16,0,4"/>
-            <Button x:Name="UnityButton" Content="{Binding UnityButtonText}" Width="150" Height="30"
-                    HorizontalAlignment="Left" Command="{Binding ToggleUnitySimulationCommand}"/>
-            <TextBlock x:Name="UnityStatusText" Text="{Binding UnityStatus}" Foreground="#E6EDF3"
-                       Margin="0,6,0,0" TextWrapping="Wrap"/>
+                <TextBlock Text="Unity 仿真（9000 发三轴位置和皮带速度，9001 收飞拍图）" Foreground="#8B949E"
+                           Margin="0,16,0,4" TextWrapping="Wrap"/>
+                <Button x:Name="UnityButton" Content="{Binding UnityButtonText}" Width="150" Height="30"
+                        HorizontalAlignment="Left" Command="{Binding ToggleUnitySimulationCommand}"/>
+                <TextBlock x:Name="UnityStatusText" Text="{Binding UnityStatus}" Foreground="#E6EDF3"
+                           Margin="0,6,0,0" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding PositionLinkStatus}" Foreground="#E6EDF3"
+                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding ImageLinkStatus}" Foreground="#E6EDF3"
+                           Margin="0,2,0,0" TextWrapping="Wrap"/>
 
-            <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,16,0,0"
-                       Text="本页只读：位置和运动状态从控制器读，图像由仿真相机按当前 X/Y 轴位置拍，不下发任何指令。刷新间隔 200 ms（约 5 次/秒，非硬实时）。"/>
-        </StackPanel>
+                <TextBlock Text="Unity 飞拍图（识别圆形工件）" Foreground="#8B949E" Margin="0,16,0,4"/>
+                <CheckBox Content="工件比背景暗" Foreground="#E6EDF3" Margin="0,0,0,4" IsChecked="{Binding IsDarkWorkpiece}"/>
+                <Border Width="320" Height="256" Background="#171A1F" HorizontalAlignment="Left">
+                    <Image Source="{Binding FlyShotImage}" Stretch="Uniform"/>
+                </Border>
+                <TextBlock Text="{Binding FlyShotText}" Foreground="#E6EDF3" Margin="0,6,0,0" TextWrapping="Wrap"/>
+
+                <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,16,0,0"
+                           Text="本页只读：位置和运动状态从控制器读，图像由仿真相机按当前 X/Y 轴位置拍，不下发任何指令。刷新间隔 200 ms（约 5 次/秒，非硬实时）。"/>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>
