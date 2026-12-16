@@ -31,9 +31,9 @@ namespace MyWPFDemo.ViewModels
         [ObservableProperty]
         private string _savedText = "";
 
-        // 标定板一般是白底黑圆；Unity 场景里反过来就取消勾选，二值化方向反了会把背景当成圆
+        // Unity 导出的标定图是暗底亮圆，默认按亮目标检测；只有白底黑圆时才勾选
         [ObservableProperty]
-        private bool _isDarkObject = true;
+        private bool _isDarkObject = false;
 
         // 选图对话框由页面提供，视图模型只拿路径
         public Func<string?>? PickImagePath { get; set; }

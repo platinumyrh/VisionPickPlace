@@ -10,6 +10,12 @@ namespace MyWPFDemo.Models
         public double GridCenterY { get; set; }
         public double GridStep { get; set; }
 
+        // 自动九点标定的矩形范围（工件圆心机械坐标 mm），VisionAlign 用它做严格范围拦截
+        public double GridXMin { get; set; }
+        public double GridXMax { get; set; }
+        public double GridYMin { get; set; }
+        public double GridYMax { get; set; }
+
         // 还没标过就是 null，页面据此提示先标定
         public double? MmPerPx { get; set; }
     }

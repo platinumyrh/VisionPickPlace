@@ -45,16 +45,30 @@ namespace MyWPFDemo.ViewModels
 
             var (targetX, targetY) = _calibration.Transform.ToMachine(u, v);
 
-            // 超出 3×3 网格覆盖的范围，矩阵就是在外推，误差不可控，直接拦下
-            if (Math.Abs(targetX - _calibration.GridCenterX) > _calibration.GridStep ||
-                Math.Abs(targetY - _calibration.GridCenterY) > _calibration.GridStep)
+            // 超出标定覆盖的机械范围，矩阵就是在外推，误差不可控，直接拦下
+            double minX, maxX, minY, maxY;
+            if (_calibration.GridXMax > _calibration.GridXMin && _calibration.GridYMax > _calibration.GridYMin)
+            {
+                minX = _calibration.GridXMin;
+                maxX = _calibration.GridXMax;
+                minY = _calibration.GridYMin;
+                maxY = _calibration.GridYMax;
+            }
+            else
+            {
+                minX = _calibration.GridCenterX - _calibration.GridStep;
+                maxX = _calibration.GridCenterX + _calibration.GridStep;
+                minY = _calibration.GridCenterY - _calibration.GridStep;
+                maxY = _calibration.GridCenterY + _calibration.GridStep;
+            }
+
+            if (targetX < minX || targetX > maxX || targetY < minY || targetY > maxY)
             {
                 DemoText =
                     $"目标点超出标定覆盖范围，已拦截\n\n" +
                     $"点的像素坐标 ({u:F1}, {v:F1})\n" +
                     $"换算机械坐标 X={targetX:F3}  Y={targetY:F3}\n" +
-                    $"允许范围 X {_calibration.GridCenterX - _calibration.GridStep:F0} ~ {_calibration.GridCenterX + _calibration.GridStep:F0}，" +
-                    $"Y {_calibration.GridCenterY - _calibration.GridStep:F0} ~ {_calibration.GridCenterY + _calibration.GridStep:F0}";
+                    $"允许范围 X {minX:F0} ~ {maxX:F0}，Y {minY:F0} ~ {maxY:F0}";
                 return;
             }
 

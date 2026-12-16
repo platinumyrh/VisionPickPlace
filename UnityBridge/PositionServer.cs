@@ -19,6 +19,9 @@ namespace UnityBridge
         private readonly int _port;
         private readonly TryReadAxes _readAxes;
 
+        // 跨连接累计，断线重连后继续涨，和 Unity 面板的帧数口径一致
+        private long _totalFrames;
+
         // 状态文字在后台线程触发，界面那边要自己切回 UI 线程
         public event Action<string>? Message;
 
@@ -94,9 +97,10 @@ namespace UnityBridge
                 }
 
                 frames++;
+                long totalFrames = Interlocked.Increment(ref _totalFrames);
                 if (clock.ElapsedMilliseconds >= 1000)
                 {
-                    Report($"每秒 {frames} 帧，最新帧 {frame.TrimEnd()}");
+                    Report($"每秒 {frames} 帧，累计 {totalFrames} 帧，最新帧 {frame.TrimEnd()}");
                     frames = 0;
                     clock.Restart();
                 }

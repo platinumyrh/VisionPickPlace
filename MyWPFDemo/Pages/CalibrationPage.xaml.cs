@@ -6,15 +6,18 @@ namespace MyWPFDemo.Pages
 {
     public partial class CalibrationPage : UserControl
     {
+        // 页面是主窗口用 DataTemplate 套进来的，DataContext 要等它进了视觉树才有；
+        // 卸载时继承来的 DataContext 会先被清掉，所以在 Loaded 时把引用存下来
+        private CalibrationViewModel? _viewModel;
+
         public CalibrationPage()
         {
             InitializeComponent();
 
-            // 页面是主窗口用 DataTemplate 套进来的，DataContext 要等它进了视觉树才有
             Loaded += (_, _) =>
             {
-                var viewModel = (CalibrationViewModel)DataContext;
-                viewModel.PixelScale.PickImagePath = () =>
+                _viewModel = (CalibrationViewModel)DataContext;
+                _viewModel.PixelScale.PickImagePath = () =>
                 {
                     var dialog = new OpenFileDialog
                     {
@@ -24,6 +27,13 @@ namespace MyWPFDemo.Pages
 
                     return dialog.ShowDialog() == true ? dialog.FileName : null;
                 };
+                _viewModel.NinePoint.Start();
+                _viewModel.SinglePoint.Start();
+            };
+            Unloaded += (_, _) =>
+            {
+                _viewModel?.NinePoint.Stop();
+                _viewModel?.SinglePoint.Stop();
             };
         }
     }

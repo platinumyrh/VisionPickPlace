@@ -1,14 +1,16 @@
-using MyWPFDemo.Vision;
-using OpenCvSharp;
-
 namespace MyWPFDemo.Service
 {
     public class CalibPoint
     {
+        public int Index { get; set; }
+        public uint RequestId { get; set; }
         public double PixelX { get; set; }
         public double PixelY { get; set; }
         public double MachineX { get; set; }
         public double MachineY { get; set; }
+        public double DiameterPx { get; set; }
+        public double Circularity { get; set; }
+        public DateTime CapturedAt { get; set; }
         public double ResidualMm { get; set; }
     }
 
@@ -28,168 +30,58 @@ namespace MyWPFDemo.Service
         }
     }
 
-    public class CalibrationReport
-    {
-        public List<CalibPoint> Points { get; } = new();
-        public AffineTransform? Transform { get; set; }
-        public string Message { get; set; } = "";
-    }
-
     public static class CalibrationService
     {
-        private const int AxisX = MotionService.AxisX;
-        private const int AxisY = MotionService.AxisY;
-        private const float MoveSpeed = 100;
-
-        // 3×3 网格走 9 个点，拍照找圆心，解出"像素 → 机械"的仿射矩阵，再走一个网格外的点验证
-        public static async Task<CalibrationReport> RunNinePointAsync(
-            double centerX, double centerY, double step,
-            Action<string> log, Action<Mat>? onFrame)
+        // 九组 (u,v) ↔ (X,Y) 最小二乘拟合仿射矩阵；数据不足、非有限值或点分布退化时返回失败
+        public static bool TrySolveAffine(IReadOnlyList<CalibPoint> points, out AffineTransform? transform, out string error)
         {
-            var report = new CalibrationReport();
-
-            if (!MotionService.IsConnected)
+            transform = null;
+            if (points.Count < 3)
             {
-                report.Message = "请先到「手动调试」页连接控制器";
-                return report;
+                error = $"数据点不足：当前 {points.Count} 个，至少需要 3 个不共线点";
+                return false;
             }
 
-            MotionService.SetSpeed(AxisX, MoveSpeed);
-            MotionService.SetSpeed(AxisY, MoveSpeed);
-
-            for (int i = 0; i < 9; i++)
-            {
-                int row = i / 3;
-                int col = i % 3;
-                double targetX = centerX + (col - 1) * step;
-                double targetY = centerY + (row - 1) * step;
-
-                int error = MotionService.MoveAbs(
-                    new[] { AxisX, AxisY },
-                    new[] { (float)targetX, (float)targetY });
-                if (error != 0)
-                {
-                    report.Message = $"第 {i + 1} 点移动指令失败，错误码 {error}";
-                    return report;
-                }
-
-                if (!await WaitIdleAsync(AxisX, AxisY))
-                {
-                    report.Message = $"第 {i + 1} 点等到位超时（超过 10 秒）";
-                    return report;
-                }
-
-                // 机械坐标以轴实际停在哪为准，不是我们下发的目标值——标定精度取决于轴
-                MotionService.GetAxisPos(AxisX, out float actualX);
-                MotionService.GetAxisPos(AxisY, out float actualY);
-
-                using var image = SimulatedCamera.Capture(actualX, actualY);
-                var vision = VisionService.Run(image, darkObject: true);
-                onFrame?.Invoke(vision.Debug);
-
-                if (vision.Circle == null)
-                {
-                    vision.Debug.Dispose();
-                    vision.Binary.Dispose();
-                    report.Message = $"第 {i + 1} 点没拍到标定圆，标定中止";
-                    return report;
-                }
-
-                var point = new CalibPoint
-                {
-                    PixelX = vision.Circle.CenterX,
-                    PixelY = vision.Circle.CenterY,
-                    MachineX = actualX,
-                    MachineY = actualY
-                };
-                report.Points.Add(point);
-
-                log($"[{i + 1}/9] 轴 ({actualX:F3}, {actualY:F3}) → 圆心 ({point.PixelX:F1}, {point.PixelY:F1}) px");
-
-                vision.Debug.Dispose();
-                vision.Binary.Dispose();
-            }
-
-            var transform = Solve(report.Points);
-            report.Transform = transform;
-
-            double maxResidual = 0;
-            foreach (var p in report.Points)
-            {
-                var (mx, my) = transform.ToMachine(p.PixelX, p.PixelY);
-                p.ResidualMm = Math.Sqrt((mx - p.MachineX) * (mx - p.MachineX) + (my - p.MachineY) * (my - p.MachineY));
-                maxResidual = Math.Max(maxResidual, p.ResidualMm);
-            }
-
-            // 验证点：故意挑一个不在 3×3 网格上的位置
-            double verifyX = centerX + step * 0.4;
-            double verifyY = centerY - step * 0.3;
-            log($"[验证] 走点 X={verifyX:F1} Y={verifyY:F1}（不在网格上）");
-
-            MotionService.MoveAbs(new[] { AxisX, AxisY }, new[] { (float)verifyX, (float)verifyY });
-            await WaitIdleAsync(AxisX, AxisY);
-            MotionService.GetAxisPos(AxisX, out float realX);
-            MotionService.GetAxisPos(AxisY, out float realY);
-
-            using var verifyImage = SimulatedCamera.Capture(realX, realY);
-            var verifyVision = VisionService.Run(verifyImage, darkObject: true);
-            onFrame?.Invoke(verifyVision.Debug);
-
-            string verifyText;
-            if (verifyVision.Circle == null)
-            {
-                verifyText = "验证点没拍到标定圆";
-            }
-            else
-            {
-                var (calcX, calcY) = transform.ToMachine(verifyVision.Circle.CenterX, verifyVision.Circle.CenterY);
-                double verifyError = Math.Sqrt((calcX - realX) * (calcX - realX) + (calcY - realY) * (calcY - realY));
-                verifyText =
-                    $"轴实际位置  X={realX:F3}  Y={realY:F3}\n" +
-                    $"标定算出    X={calcX:F3}  Y={calcY:F3}\n" +
-                    $"误差 {verifyError:F3} mm";
-            }
-
-            verifyVision.Debug.Dispose();
-            verifyVision.Binary.Dispose();
-
-            var residuals = string.Join("  ", report.Points.Select(p => p.ResidualMm.ToString("F3")));
-
-            report.Message =
-                "标定完成\n\n" +
-                "仿射矩阵（像素 → 机械 mm）：\n" +
-                $"  X = {transform.A:F6} × u + {transform.B:F6} × v + {transform.C:F3}\n" +
-                $"  Y = {transform.D:F6} × u + {transform.E:F6} × v + {transform.F:F3}\n\n" +
-                $"9 个点的残差（mm）：{residuals}\n" +
-                $"最大残差：{maxResidual:F3} mm\n\n" +
-                "验证点（不在网格上）：\n" + verifyText;
-
-            return report;
-        }
-
-        // 最小二乘：对每个点都不要求完全吻合，而是让整体误差最小
-        public static AffineTransform Solve(IReadOnlyList<CalibPoint> points)
-        {
-            var x = SolveLeastSquares(points, p => p.MachineX);
-            var y = SolveLeastSquares(points, p => p.MachineY);
-
-            return new AffineTransform { A = x[0], B = x[1], C = x[2], D = y[0], E = y[1], F = y[2] };
-        }
-
-        private static double[] SolveLeastSquares(IReadOnlyList<CalibPoint> points, Func<CalibPoint, double> target)
-        {
-            // 每个点提供一行 [u, v, 1]，正规方程 AᵀA·θ = Aᵀb
-            var ata = new double[3, 3];
-            var atb = new double[3];
-
+            double minU = double.MaxValue, maxU = double.MinValue;
+            double minV = double.MaxValue, maxV = double.MinValue;
             foreach (var p in points)
             {
-                double[] row = { p.PixelX, p.PixelY, 1.0 };
-                double t = target(p);
+                if (!IsFinite(p.PixelX) || !IsFinite(p.PixelY) || !IsFinite(p.MachineX) || !IsFinite(p.MachineY))
+                {
+                    error = "标定点数据包含无效数值（NaN/Infinity）";
+                    return false;
+                }
+                minU = Math.Min(minU, p.PixelX);
+                maxU = Math.Max(maxU, p.PixelX);
+                minV = Math.Min(minV, p.PixelY);
+                maxV = Math.Max(maxV, p.PixelY);
+            }
 
+            double rangeU = maxU - minU;
+            double rangeV = maxV - minV;
+            if (rangeU <= 1e-9 || rangeV <= 1e-9)
+            {
+                error = "点分布退化：像素坐标在 U 或 V 方向没有有效跨度";
+                return false;
+            }
+
+            // 先归一化像素坐标再解正规方程，避免大像素值造成矩阵条件数变差
+            double u0 = (minU + maxU) / 2.0;
+            double v0 = (minV + maxV) / 2.0;
+            double scale = Math.Max(rangeU, rangeV);
+
+            var ata = new double[3, 3];
+            var atbX = new double[3];
+            var atbY = new double[3];
+            foreach (var p in points)
+            {
+                double un = (p.PixelX - u0) / scale;
+                double vn = (p.PixelY - v0) / scale;
+                double[] row = { un, vn, 1.0 };
                 for (int i = 0; i < 3; i++)
                 {
-                    atb[i] += row[i] * t;
+                    atbX[i] += row[i] * p.MachineX;
+                    atbY[i] += row[i] * p.MachineY;
                     for (int j = 0; j < 3; j++)
                     {
                         ata[i, j] += row[i] * row[j];
@@ -197,11 +89,46 @@ namespace MyWPFDemo.Service
                 }
             }
 
-            return Solve3x3(ata, atb);
+            if (!Solve3x3(ata, atbX, out double[] x) || !Solve3x3(ata, atbY, out double[] y))
+            {
+                error = "点分布退化：无法求解仿射矩阵（点共线或重合）";
+                return false;
+            }
+
+            double a = x[0] / scale;
+            double b = x[1] / scale;
+            double c = x[2] - (x[0] * u0 + x[1] * v0) / scale;
+            double d = y[0] / scale;
+            double e = y[1] / scale;
+            double f = y[2] - (y[0] * u0 + y[1] * v0) / scale;
+
+            double det = a * e - b * d;
+            if (!IsFinite(a) || !IsFinite(b) || !IsFinite(c) || !IsFinite(d) || !IsFinite(e) || !IsFinite(f)
+                || Math.Abs(det) <= 1e-12)
+            {
+                error = "点分布退化：仿射矩阵奇异";
+                return false;
+            }
+
+            transform = new AffineTransform { A = a, B = b, C = c, D = d, E = e, F = f };
+            error = "";
+            return true;
         }
 
-        private static double[] Solve3x3(double[,] a, double[] b)
+        public static double ComputeResidualMm(AffineTransform transform, CalibPoint point)
         {
+            var (mx, my) = transform.ToMachine(point.PixelX, point.PixelY);
+            double dx = mx - point.MachineX;
+            double dy = my - point.MachineY;
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        private static bool Solve3x3(double[,] source, double[] b, out double[] result)
+        {
+            result = new double[3];
+            var a = (double[,])source.Clone();
+            var rhs = (double[])b.Clone();
+
             for (int col = 0; col < 3; col++)
             {
                 int pivot = col;
@@ -210,11 +137,16 @@ namespace MyWPFDemo.Service
                     if (Math.Abs(a[r, col]) > Math.Abs(a[pivot, col])) pivot = r;
                 }
 
-                for (int c = 0; c < 3; c++)
+                if (Math.Abs(a[pivot, col]) < 1e-9) return false;
+
+                if (pivot != col)
                 {
-                    (a[col, c], a[pivot, c]) = (a[pivot, c], a[col, c]);
+                    for (int c = 0; c < 3; c++)
+                    {
+                        (a[col, c], a[pivot, c]) = (a[pivot, c], a[col, c]);
+                    }
+                    (rhs[col], rhs[pivot]) = (rhs[pivot], rhs[col]);
                 }
-                (b[col], b[pivot]) = (b[pivot], b[col]);
 
                 for (int r = col + 1; r < 3; r++)
                 {
@@ -223,14 +155,13 @@ namespace MyWPFDemo.Service
                     {
                         a[r, c] -= factor * a[col, c];
                     }
-                    b[r] -= factor * b[col];
+                    rhs[r] -= factor * rhs[col];
                 }
             }
 
-            var result = new double[3];
             for (int r = 2; r >= 0; r--)
             {
-                double sum = b[r];
+                double sum = rhs[r];
                 for (int c = r + 1; c < 3; c++)
                 {
                     sum -= a[r, c] * result[c];
@@ -238,8 +169,10 @@ namespace MyWPFDemo.Service
                 result[r] = sum / a[r, r];
             }
 
-            return result;
+            return true;
         }
+
+        private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
         public static async Task<bool> WaitIdleAsync(params int[] axes)
         {

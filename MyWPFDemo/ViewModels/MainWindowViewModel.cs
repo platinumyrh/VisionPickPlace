@@ -20,12 +20,15 @@ namespace MyWPFDemo.ViewModels
             // 标定结果只有一份：启动时从 calibration.json 读回来，标定页写它、视觉对位页读它
             var calibration = CalibrationStore.Load();
 
+            // Unity 仿真服务端只有一份：监控页开关它，标定页通过它发拍照请求
+            var unityHost = new UnitySimulationHost();
+
             // 每个页面的 ViewModel 只建一次，来回切页不会丢状态
             NavItems = new[]
             {
-                new NavItem { Title = "实时监控", ViewModel = new MonitorViewModel() },
+                new NavItem { Title = "实时监控", ViewModel = new MonitorViewModel(unityHost) },
                 new NavItem { Title = "视觉对位", ViewModel = new VisionAlignViewModel(calibration) },
-                new NavItem { Title = "标定", ViewModel = new CalibrationViewModel(calibration) },
+                new NavItem { Title = "标定", ViewModel = new CalibrationViewModel(calibration, unityHost) },
                 new NavItem { Title = "配方管理", ViewModel = new RecipeViewModel() },
                 new NavItem { Title = "手动调试", ViewModel = new ManualDebugViewModel() },
                 new NavItem { Title = "报警记录", ViewModel = new AlarmViewModel() },
