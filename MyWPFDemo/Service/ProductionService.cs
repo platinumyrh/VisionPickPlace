@@ -151,7 +151,7 @@ namespace MyWPFDemo.Service
                 if (calibration == null)
                     throw new InvalidOperationException("标定状态为空，无法进行生产分拣");
                 if (!MotionService.IsConnected)
-                    throw new InvalidOperationException("控制器未连接或已断开，请到「手动调试」页检查连接");
+                    throw new InvalidOperationException("控制器未连接或已断开，请到「实时监控」页检查连接");
                 if (!unityHost.IsRunning)
                     throw new InvalidOperationException("Unity 仿真服务未开启，请先在「实时监控」页开启 Unity 仿真");
                 if (!unityHost.IsImageConnected)

@@ -73,6 +73,7 @@ namespace MyWPFDemo.ViewModels
         private CancellationTokenSource? _operationCts;
         private int _nextRecordIndex = 1;
         private volatile bool _stopContinuousRequested;
+        private bool _suppressSettingsSave;
 
         [ObservableProperty]
         private string _offsetXText = "0";
@@ -195,6 +196,8 @@ namespace MyWPFDemo.ViewModels
         private string _continuousRunText = "连续分拣：未运行";
 
         public int PalletCapacity { get; private set; }
+        public int PalletRows { get; private set; }
+        public int PalletColumns { get; private set; }
 
         public string PalletProgressText => $"{PalletPlacedCount}/{PalletCapacity}";
 
@@ -218,9 +221,84 @@ namespace MyWPFDemo.ViewModels
             _calibration = calibration;
             _unityHost = unityHost;
 
+            LoadSettings();
             BuildPalletCells();
             _timer.Tick += (_, _) => RefreshLiveStatus();
         }
+
+        private void LoadSettings()
+        {
+            ProductionParams settings = ProductionSettingsStore.Load();
+            _suppressSettingsSave = true;
+            try
+            {
+                OffsetXText = settings.OffsetX.ToString(CultureInfo.InvariantCulture);
+                OffsetYText = settings.OffsetY.ToString(CultureInfo.InvariantCulture);
+                PickZText = settings.PickZ.ToString(CultureInfo.InvariantCulture);
+                PlaceZText = settings.PlaceZ.ToString(CultureInfo.InvariantCulture);
+                LiftZText = settings.LiftZ.ToString(CultureInfo.InvariantCulture);
+                SpeedText = settings.Speed.ToString(CultureInfo.InvariantCulture);
+                MoveTimeoutText = settings.MoveTimeoutSeconds.ToString(CultureInfo.InvariantCulture);
+                StandardDiameterText = settings.StandardDiameterMm.ToString(CultureInfo.InvariantCulture);
+                DiameterToleranceText = settings.DiameterToleranceMm.ToString(CultureInfo.InvariantCulture);
+                MinCircularityText = settings.MinCircularity.ToString(CultureInfo.InvariantCulture);
+                ConveyorSpeedText = settings.ConveyorSpeed.ToString(CultureInfo.InvariantCulture);
+                ClearDistanceText = settings.ClearDistanceMm.ToString(CultureInfo.InvariantCulture);
+                TriggerTimeoutText = settings.TriggerTimeoutSeconds.ToString(CultureInfo.InvariantCulture);
+                PositionToleranceText = settings.PositionToleranceMm.ToString(CultureInfo.InvariantCulture);
+            }
+            finally
+            {
+                _suppressSettingsSave = false;
+            }
+        }
+
+        private ProductionParams ToParams(ProductionCycleSettings settings) => new()
+        {
+            OffsetX = settings.OffsetX,
+            OffsetY = settings.OffsetY,
+            PickZ = settings.PickZ,
+            PlaceZ = settings.PlaceZ,
+            LiftZ = settings.LiftZ,
+            Speed = settings.Speed,
+            MoveTimeoutSeconds = settings.MoveTimeoutSeconds,
+            StandardDiameterMm = settings.StandardDiameterMm,
+            DiameterToleranceMm = settings.DiameterToleranceMm,
+            MinCircularity = settings.MinCircularity,
+            ConveyorSpeed = settings.ConveyorSpeed,
+            ClearDistanceMm = settings.ClearDistanceMm,
+            TriggerTimeoutSeconds = settings.TriggerTimeoutSeconds,
+            PositionToleranceMm = settings.PositionToleranceMm
+        };
+
+        private void SaveSettingsIfValid()
+        {
+            if (_suppressSettingsSave) return;
+            if (!TryReadSettings(out ProductionCycleSettings settings, out _)) return;
+            try
+            {
+                ProductionSettingsStore.Save(ToParams(settings));
+            }
+            catch (Exception)
+            {
+                // 输入过程中的自动保存失败不打断编辑，点击开始时会再次保存并提示错误
+            }
+        }
+
+        partial void OnOffsetXTextChanged(string value) => SaveSettingsIfValid();
+        partial void OnOffsetYTextChanged(string value) => SaveSettingsIfValid();
+        partial void OnPickZTextChanged(string value) => SaveSettingsIfValid();
+        partial void OnPlaceZTextChanged(string value) => SaveSettingsIfValid();
+        partial void OnLiftZTextChanged(string value) => SaveSettingsIfValid();
+        partial void OnSpeedTextChanged(string value) => SaveSettingsIfValid();
+        partial void OnMoveTimeoutTextChanged(string value) => SaveSettingsIfValid();
+        partial void OnStandardDiameterTextChanged(string value) => SaveSettingsIfValid();
+        partial void OnDiameterToleranceTextChanged(string value) => SaveSettingsIfValid();
+        partial void OnMinCircularityTextChanged(string value) => SaveSettingsIfValid();
+        partial void OnConveyorSpeedTextChanged(string value) => SaveSettingsIfValid();
+        partial void OnClearDistanceTextChanged(string value) => SaveSettingsIfValid();
+        partial void OnTriggerTimeoutTextChanged(string value) => SaveSettingsIfValid();
+        partial void OnPositionToleranceTextChanged(string value) => SaveSettingsIfValid();
 
         public void Start()
         {
@@ -285,8 +363,12 @@ namespace MyWPFDemo.ViewModels
             if (!PalletService.TryValidate(_calibration.Pallet, out string error))
             {
                 PalletCapacity = 0;
+                PalletRows = 0;
+                PalletColumns = 0;
                 PalletSummaryText = "料盘不可用：" + error;
                 OnPropertyChanged(nameof(PalletProgressText));
+                OnPropertyChanged(nameof(PalletRows));
+                OnPropertyChanged(nameof(PalletColumns));
                 return;
             }
 
@@ -299,8 +381,12 @@ namespace MyWPFDemo.ViewModels
                     {
                         PalletCells.Clear();
                         PalletCapacity = 0;
+                        PalletRows = 0;
+                        PalletColumns = 0;
                         PalletSummaryText = "料盘不可用：" + cellError;
                         OnPropertyChanged(nameof(PalletProgressText));
+                        OnPropertyChanged(nameof(PalletRows));
+                        OnPropertyChanged(nameof(PalletColumns));
                         return;
                     }
                     PalletCells.Add(new PalletCellViewModel(row, col, x, y));
@@ -308,10 +394,14 @@ namespace MyWPFDemo.ViewModels
             }
 
             PalletCapacity = config.Rows * config.Columns;
+            PalletRows = config.Rows;
+            PalletColumns = config.Columns;
             PalletSummaryText =
                 $"料盘 {config.Rows}×{config.Columns}（共 {PalletCapacity} 格）；基准 ({config.BaseX:0.###}, {config.BaseY:0.###}) mm，" +
                 $"横向格距 {config.ColumnSpacing:0.###} mm，纵向格距 {config.RowSpacing:0.###} mm，单位 {config.Unit}";
             OnPropertyChanged(nameof(PalletProgressText));
+            OnPropertyChanged(nameof(PalletRows));
+            OnPropertyChanged(nameof(PalletColumns));
         }
 
         private void RefreshLiveStatus()
@@ -407,6 +497,19 @@ namespace MyWPFDemo.ViewModels
                 isParamError = true;
                 return false;
             }
+            if (!_suppressSettingsSave)
+            {
+                try
+                {
+                    ProductionSettingsStore.Save(ToParams(settings));
+                }
+                catch (Exception saveError)
+                {
+                    isParamError = true;
+                    error = $"保存生产流程参数失败：{saveError.Message}";
+                    return false;
+                }
+            }
 
             if (_calibration.Transform == null)
             {
@@ -430,7 +533,7 @@ namespace MyWPFDemo.ViewModels
             }
             if (!MotionService.IsConnected)
             {
-                error = "控制器未连接，请先到「手动调试」页连接控制器";
+                error = "控制器未连接，请先到「实时监控」页连接控制器";
                 return false;
             }
             if (!_unityHost.IsRunning || !_unityHost.IsImageConnected)
@@ -454,7 +557,7 @@ namespace MyWPFDemo.ViewModels
         private string? CheckRuntimeEnvironment()
         {
             if (!MotionService.IsConnected)
-                return "控制器未连接或已断开，请到「手动调试」页检查连接";
+                return "控制器未连接或已断开，请到「实时监控」页检查连接";
             if (!_unityHost.IsRunning)
                 return "Unity 仿真服务未开启，请先在「实时监控」页开启 Unity 仿真";
             if (!_unityHost.IsImageConnected)

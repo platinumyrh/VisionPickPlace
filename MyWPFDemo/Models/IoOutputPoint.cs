@@ -11,5 +11,9 @@ namespace MyWPFDemo.Models
 
         [ObservableProperty]
         private bool _isOn;
+
+        public string StatusText => IsOn ? "开" : "关";
+
+        partial void OnIsOnChanged(bool value) => OnPropertyChanged(nameof(StatusText));
     }
 }

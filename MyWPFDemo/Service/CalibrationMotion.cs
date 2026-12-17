@@ -24,7 +24,7 @@ namespace MyWPFDemo.Service
         public static void EnsureConnected()
         {
             if (!MotionService.IsConnected)
-                throw new InvalidOperationException("控制器未连接或已断开，请到「手动调试」页检查连接");
+                throw new InvalidOperationException("控制器未连接或已断开，请到「实时监控」页检查连接");
         }
 
         public static (double X, double Y) ReadMposXyOrThrow()

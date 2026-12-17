@@ -28,12 +28,10 @@ namespace MyWPFDemo.Pages
                     return dialog.ShowDialog() == true ? dialog.FileName : null;
                 };
                 _viewModel.NinePoint.Start();
-                _viewModel.SinglePoint.Start();
             };
             Unloaded += (_, _) =>
             {
                 _viewModel?.NinePoint.Stop();
-                _viewModel?.SinglePoint.Stop();
             };
         }
     }

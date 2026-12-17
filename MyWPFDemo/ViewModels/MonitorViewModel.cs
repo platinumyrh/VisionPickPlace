@@ -14,6 +14,8 @@ namespace MyWPFDemo.ViewModels
 {
     public partial class MonitorViewModel : PageViewModelBase
     {
+        private const int IoCount = 16;
+
         private readonly DispatcherTimer _timer = new()
         {
             Interval = TimeSpan.FromMilliseconds(200)
@@ -21,20 +23,25 @@ namespace MyWPFDemo.ViewModels
 
         private readonly UnitySimulationHost _unityHost;
 
+        public ControllerConnectionViewModel Connection { get; }
+        public ProductionViewModel Production { get; }
+
         public ObservableCollection<AxisMonitorRow> AxisRows { get; } = new(
             MotionService.Axes.Select(axis => new AxisMonitorRow { Axis = axis.Axis, Name = axis.Name }));
 
-        [ObservableProperty]
-        private string _connectText = "控制器未连接";
+        public ObservableCollection<IoInputPoint> InputPoints { get; } = new(
+            Enumerable.Range(0, IoCount).Select(i => new IoInputPoint { Index = i, Name = $"IN{i}" }));
+
+        public ObservableCollection<IoOutputPoint> OutputPoints { get; } = new(
+            Enumerable.Range(0, IoCount).Select(i => new IoOutputPoint { Index = i, Name = $"OUT{i}" }));
+
+        public string VacuumNote => "真空：由 Unity 仿真动作模拟，当前无独立控制器真空 IO 映射";
 
         [ObservableProperty]
-        private BitmapSource? _cameraImage;
+        private string _refreshText = "等待连接";
 
         [ObservableProperty]
-        private string _resultText = "";
-
-        [ObservableProperty]
-        private string _refreshText = "";
+        private string _ioText = "IO 刷新：等待控制器连接";
 
         [ObservableProperty]
         private bool _isUnityRunning;
@@ -65,11 +72,17 @@ namespace MyWPFDemo.ViewModels
 
         private int _badFlyShotFrames;
 
-        public MonitorViewModel(UnitySimulationHost unityHost) : base("实时监控")
+        public MonitorViewModel(
+            UnitySimulationHost unityHost,
+            ProductionViewModel production,
+            ControllerConnectionViewModel connection) : base("实时监控")
         {
             _unityHost = unityHost;
+            Production = production;
+            Connection = connection;
             _timer.Tick += (_, _) => Refresh();
 
+            // ViewModel 在应用生命周期内只创建一次，事件只在这里订阅一次，切页不会重复订阅
             _unityHost.RunningChanged += running => RunOnUi(() =>
             {
                 IsUnityRunning = running;
@@ -89,6 +102,7 @@ namespace MyWPFDemo.ViewModels
 
         public void Start()
         {
+            Connection.SyncFromService();
             Refresh();
             _timer.Start();
         }
@@ -122,7 +136,7 @@ namespace MyWPFDemo.ViewModels
             RunOnUi(() => ShowFlyShot(frame, vision, error));
         }
 
-        // 飞拍图显示识别结果：轮廓、圆心、直径都画在图上，文字给具体数值；坏帧只计数不换图
+        // 飞拍图显示识别结果：轮廓、圆心、直径都画在图上，文字给具体数值和帧信息；坏帧只计数不换图
         private void ShowFlyShot(GrayImageFrame frame, VisionResult? vision, string error)
         {
             _flyShotFrames++;
@@ -150,56 +164,109 @@ namespace MyWPFDemo.ViewModels
                               $"最近收帧 {DateTime.Now:HH:mm:ss.fff}";
         }
 
-        // 只读：位置从控制器读，图由仿真相机按当前 X/Y 位置拍，界面不推算也不下发指令
+        // 只读状态刷新：控制器轴/IO 和 Unity 链路状态；飞拍图由 9001 收帧事件更新
         private void Refresh()
         {
-            if (!MotionService.IsConnected)
+            if (!Connection.IsConnected)
             {
-                foreach (var row in AxisRows)
-                {
-                    row.Position = "—";
-                    row.State = "未连接";
-                    row.Status = "—";
-                }
-
-                ConnectText = "控制器未连接";
-                CameraImage = null;
-                ResultText = "";
                 RefreshText = "等待连接";
+                ShowUnavailable("未连接");
                 return;
             }
 
-            ConnectText = "控制器已连接";
+            if (!MotionService.IsConnected)
+            {
+                Connection.DisconnectAfterReadError("控制器连接已断开，请重新连接");
+                RefreshText = "等待连接";
+                ShowUnavailable("未连接");
+                return;
+            }
 
             foreach (var row in AxisRows)
             {
                 int error = MotionService.GetAxisState(row.Axis, out float position, out bool isIdle, out int status);
                 if (error != 0)
                 {
-                    ConnectText = $"{row.Name} 轴读取失败，错误码 {error}";
+                    Connection.DisconnectAfterReadError(
+                        $"{row.Name} 轴读取失败，错误码 {error}；连接已关闭，请重新连接");
+                    RefreshText = "等待连接";
+                    ShowUnavailable("读取失败");
                     return;
                 }
 
                 row.Position = position.ToString("F3");
                 row.State = isIdle ? "停止" : "运动中";
                 row.Status = $"0x{status:X8}";
+                row.StatusText = AxisStatus.Describe(status);
+
+                int mposError = MotionService.GetMpos(row.Axis, out float mpos);
+                row.Mpos = mposError == 0 ? mpos.ToString("F3") : $"读取失败 {mposError}";
+
+                int unitError = MotionService.GetUnits(row.Axis, out float units);
+                row.Unit = unitError == 0 ? units.ToString("0.###") : $"读取失败 {unitError}";
+
+                // 使能读失败不影响位置监控，只在格子里如实显示
+                int enableError = MotionService.GetAxisEnable(row.Axis, out bool enabled);
+                row.Enabled = enableError == 0 ? (enabled ? "已使能" : "未使能") : $"读取失败 {enableError}";
             }
 
-            MotionService.GetAxisPos(MotionService.AxisX, out float x);
-            MotionService.GetAxisPos(MotionService.AxisY, out float y);
-
-            using var image = SimulatedCamera.Capture(x, y);
-            var vision = VisionService.Run(image, darkObject: true);
-
-            CameraImage = vision.Debug.ToBitmapSource();
-            ResultText = vision.Circle == null
-                ? vision.Message
-                : $"{vision.Message}\n\n拍照时轴位置 X={x:F3}  Y={y:F3}";
-
-            vision.Debug.Dispose();
-            vision.Binary.Dispose();
-
+            RefreshIo();
             RefreshText = $"最近刷新：{DateTime.Now:HH:mm:ss.fff}";
+        }
+
+        private void RefreshIo()
+        {
+            int error = MotionService.ReadInputMask(0, IoCount, out int inputMask);
+            if (error != 0)
+            {
+                IoText = $"读取输入失败，错误码 {error}";
+                return;
+            }
+
+            for (int i = 0; i < IoCount; i++)
+            {
+                InputPoints[i].Value = ((inputMask >> i) & 1).ToString();
+            }
+
+            error = MotionService.ReadOutputMask(0, IoCount, out uint outputMask);
+            if (error != 0)
+            {
+                IoText = $"读取输出失败，错误码 {error}";
+                return;
+            }
+
+            for (int i = 0; i < IoCount; i++)
+            {
+                OutputPoints[i].IsOn = ((outputMask >> i) & 1) != 0;
+            }
+
+            IoText = $"IO 刷新：{DateTime.Now:HH:mm:ss.fff}（16 路输入 / 16 路输出）";
+        }
+
+        private void ShowUnavailable(string state)
+        {
+            foreach (var row in AxisRows)
+            {
+                row.Position = "—";
+                row.Mpos = "—";
+                row.Unit = "—";
+                row.State = state;
+                row.Status = "—";
+                row.StatusText = "—";
+                row.Enabled = "—";
+            }
+
+            foreach (var point in InputPoints)
+            {
+                point.Value = "—";
+            }
+
+            foreach (var point in OutputPoints)
+            {
+                point.IsOn = false;
+            }
+
+            IoText = "IO 刷新：等待控制器连接";
         }
     }
 }

@@ -29,7 +29,7 @@ namespace MyWPFDemo.Service
 
             if (!MotionService.IsConnected)
             {
-                error = "请先在「手动调试」页连接控制器";
+                error = "请先在「实时监控」页连接控制器";
                 return false;
             }
 

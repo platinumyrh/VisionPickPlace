@@ -1,5 +1,7 @@
-# 运行时标定数据
+# 运行时标定数据与本地流程参数
 Files/calibration.json
+Files/nine-point-settings.json
+Files/production-settings.json
 
 # 编译产物
 bin/

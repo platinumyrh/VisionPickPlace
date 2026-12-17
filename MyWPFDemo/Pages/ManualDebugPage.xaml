@@ -51,6 +51,11 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Margin" Value="0,0,12,0"/>
         </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#8B949E"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
         <!-- 默认页签头是浅灰底，浅色字看不清，所以换成深底浅字，选中态再提亮 -->
         <Style TargetType="TabItem">
             <Setter Property="Foreground" Value="#C9D1D9"/>
@@ -78,482 +83,418 @@
     </UserControl.Resources>
 
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*" MinWidth="440"/>
+            <ColumnDefinition Width="*" MinWidth="340"/>
+        </Grid.ColumnDefinitions>
 
-        <!-- 连接和急停对所有页签都要能用，所以放在页签外面 -->
-        <Border Grid.Row="0" Style="{StaticResource Panel}">
-            <StackPanel>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="控制器 IP（仿真器填 127.0.0.1）" Style="{StaticResource Label}"/>
-                    <TextBox x:Name="IpBox" Style="{StaticResource Field}" Width="140"
-                             Text="{Binding Ip, UpdateSourceTrigger=PropertyChanged}"
-                             IsEnabled="{Binding CanEditIp}"/>
-                    <Button x:Name="ConnectButton" Content="连接" Style="{StaticResource Action}" Width="76" Margin="8,2,0,2"
-                            Command="{Binding ConnectCommand}"/>
-                    <Button x:Name="DisconnectButton" Content="断开" Style="{StaticResource Action}" Width="76" Margin="8,2,0,2"
-                            Command="{Binding DisconnectCommand}"/>
-                    <Button x:Name="EmergencyStopButton" Content="急停（全部轴）" Width="140" Height="30" Margin="24,2,0,2"
-                            Background="#EF4444" Foreground="White" BorderBrush="#DC2626"
-                            Command="{Binding EmergencyStopCommand}"/>
-                    <TextBlock x:Name="ConnectText" Text="{Binding ConnectText}" Foreground="#E6EDF3"
-                               FontSize="12" VerticalAlignment="Center" Margin="16,0,0,0"/>
-                </StackPanel>
-                <TextBlock x:Name="ActionText" Text="{Binding ActionText}" Foreground="#E6EDF3"
-                           FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
-            </StackPanel>
-        </Border>
+        <TabControl x:Name="DebugTabs" Grid.Column="0" Margin="4,4,4,0" Background="#252A31" BorderBrush="#3A424D">
+            <TabItem Header="轴运动">
+                <!-- 横向必须禁用：开着的话内容按无限宽测量，带换行的提示文字会整行撑开面板 -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid Margin="0,4,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
 
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="470"/>
-            </Grid.ColumnDefinitions>
-
-            <TabControl x:Name="DebugTabs" Grid.Column="0" Margin="4,4,4,0" Background="#252A31" BorderBrush="#3A424D">
-
-                <TabItem Header="轴运动">
-                    <!-- 横向必须禁用：开着的话内容按无限宽测量，带换行的提示文字会整行撑开面板 -->
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <Grid Margin="0,4,0,0">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <!-- 状态参数 -->
-                            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource Panel}">
-                                <StackPanel>
-                                    <TextBlock Text="状态参数" Style="{StaticResource PanelTitle}"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="轴号" Style="{StaticResource Label}" Width="64"/>
-                                        <ComboBox x:Name="AxisBox" Width="110" Height="24" FontSize="12"
-                                                  ItemsSource="{Binding AxisOptions}" DisplayMemberPath="Label" SelectedValuePath="Axis"
-                                                  SelectedValue="{Binding SelectedAxis}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="命令坐标" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding CmdPosText}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="反馈坐标" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding FbkPosText}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="运动状态" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding IdleText}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="轴状态" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding AxisStatusText}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="命令速度" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding CmdSpeedText}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="反馈速度" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding FbkSpeedText}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="运动类型" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding MoveTypeText}"/>
-                                    </StackPanel>
+                        <!-- 状态参数 -->
+                        <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource Panel}">
+                            <StackPanel>
+                                <TextBlock Text="状态参数" Style="{StaticResource PanelTitle}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="轴号" Style="{StaticResource Label}" Width="64"/>
+                                    <ComboBox x:Name="AxisBox" Width="110" Height="24" FontSize="12"
+                                              ItemsSource="{Binding AxisOptions}" DisplayMemberPath="Label" SelectedValuePath="Axis"
+                                              SelectedValue="{Binding SelectedAxis}"/>
                                 </StackPanel>
-                            </Border>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="命令坐标" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding CmdPosText}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="反馈坐标" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding FbkPosText}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="运动状态" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding IdleText}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="轴状态" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding AxisStatusText}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="命令速度" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding CmdSpeedText}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="反馈速度" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding FbkSpeedText}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="运动类型" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource ReadField}" Width="80" Text="{Binding MoveTypeText}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
 
-                            <!-- 回零运动 -->
-                            <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Panel}">
-                                <StackPanel>
-                                    <TextBlock Text="回零运动" Style="{StaticResource PanelTitle}"/>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="回零高速" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox Style="{StaticResource Field}" Width="80"
-                                                         Text="{Binding HomeSpeedText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="回零低速" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox Style="{StaticResource Field}" Width="80"
-                                                         Text="{Binding HomeCreepText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="回零模式" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox Style="{StaticResource Field}" Width="80"
-                                                         Text="{Binding HomeModeText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="回零IN" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox Style="{StaticResource Field}" Width="80"
-                                                         Text="{Binding HomeDatumInText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="正限位IN" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox Style="{StaticResource Field}" Width="80"
-                                                         Text="{Binding HomeFwdInText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="负限位IN" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox Style="{StaticResource Field}" Width="80"
-                                                         Text="{Binding HomeRevInText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
+                        <!-- 单轴运动 -->
+                        <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Panel}">
+                            <StackPanel>
+                                <TextBlock Text="单轴运动" Style="{StaticResource PanelTitle}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="轴号" Style="{StaticResource Label}" Width="64"/>
+                                    <ComboBox Width="110" Height="24" FontSize="12"
+                                              ItemsSource="{Binding AxisOptions}" DisplayMemberPath="Label" SelectedValuePath="Axis"
+                                              SelectedValue="{Binding SelectedAxis}"/>
+                                </StackPanel>
+                                <TextBlock Text="点动" Style="{StaticResource Hint}" Margin="0,8,0,2"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="点动速度" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource Field}" Width="60"
+                                             Text="{Binding JogSpeedText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="JogPlusButton" Content="+" Style="{StaticResource Action}" Width="70" Margin="0,2,8,2"
+                                            IsEnabled="{Binding IsConnected}"/>
+                                    <Button x:Name="JogMinusButton" Content="−" Style="{StaticResource Action}" Width="70"
+                                            IsEnabled="{Binding IsConnected}"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0"
+                                           Text="按住才动，松开即停。点动、点位、绝对定位共用控制器的 SPEED，下发时各自写入自己的速度。"/>
+
+                                <TextBlock Text="传送带连续运行" Style="{StaticResource Hint}" Margin="0,8,0,2"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="运行速度" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource Field}" Width="60"
+                                             Text="{Binding ConveyorSpeedText, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <Button Content="{Binding ConveyorButtonText}" Style="{StaticResource Action}" Width="110" Margin="8,2,0,2"
+                                            Command="{Binding ToggleConveyorRunCommand}"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0"
+                                           Text="轴 3 发一次 VMOVE 就一直走，再点一次发 CANCEL 停，切页不会停。速度单位 units/s；位置超过 2000 时上位机把指令坐标写回 0，电机不停。"/>
+                                <TextBlock Text="{Binding ConveyorText}" Foreground="#E6EDF3"
+                                           FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"/>
+
+                                <TextBlock Text="定位" Style="{StaticResource Hint}" Margin="0,8,0,2"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Content="绝对运动" Style="{StaticResource Choice}" GroupName="SingleMoveMode"
+                                                 IsChecked="{Binding IsAbsoluteMove}"/>
+                                    <RadioButton Content="相对运动" Style="{StaticResource Choice}" GroupName="SingleMoveMode"
+                                                 IsChecked="{Binding IsRelativeMove}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="运动速度" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox x:Name="SpeedBox" Style="{StaticResource Field}" Width="70"
+                                             Text="{Binding SpeedText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding MoveValueLabel}" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox x:Name="MoveValueBox" Style="{StaticResource Field}" Width="70"
+                                             Text="{Binding MoveValueText, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <Button x:Name="MoveButton" Content="执行" Style="{StaticResource Action}" Width="60" Margin="8,2,0,2"
+                                            Command="{Binding MoveCommand}"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0"
+                                           Text="绝对按坐标原点算目标位置；相对按当前位置算增量，可正可负。"/>
+
+                                <TextBlock Text="运动控制" Style="{StaticResource Hint}" Margin="0,8,0,2"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="PauseButton" Content="暂停" Style="{StaticResource Action}" Width="70" Margin="0,2,6,2"
+                                            Command="{Binding PauseCommand}"/>
+                                    <Button x:Name="ResumeButton" Content="继续" Style="{StaticResource Action}" Width="70"
+                                            Command="{Binding ResumeCommand}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="EnableButton" Content="使能" Style="{StaticResource Action}" Width="70" Margin="0,2,6,2"
+                                            Command="{Binding EnableAxisCommand}"/>
+                                    <Button x:Name="DisableButton" Content="关闭使能" Style="{StaticResource Action}" Width="76"
+                                            Command="{Binding DisableAxisCommand}"/>
+                                </StackPanel>
+                                <TextBlock x:Name="ActionText" Text="{Binding ActionText}" Foreground="#E6EDF3"
+                                           FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="MoveText" Text="{Binding MoveText}" Foreground="#E6EDF3"
+                                           FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 往复运动 -->
+                        <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource Panel}">
+                            <StackPanel>
+                                <TextBlock Text="往复运动" Style="{StaticResource PanelTitle}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="位置 A" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource Field}" Width="80"
+                                             Text="{Binding ReciprocatePosAText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="位置 B" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource Field}" Width="80"
+                                             Text="{Binding ReciprocatePosBText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="到位延时" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource Field}" Width="80"
+                                             Text="{Binding ReciprocateDelayText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="往返次数" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource Field}" Width="80"
+                                             Text="{Binding ReciprocateCountText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <Button Content="开始执行" Style="{StaticResource Action}" Width="84" Margin="0,2,8,2"
+                                            Command="{Binding StartReciprocateCommand}"/>
+                                    <Button Content="停止" Style="{StaticResource Action}" Width="84"
+                                            Command="{Binding StopReciprocateCommand}"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0"
+                                           Text="轴在 A、B 两个绝对位置之间来回，整串指令一次放进缓冲，中途不经过上位机。速度用单轴运动面板的「运动速度」；落点按当前零点算，现在没回零就是上电时的 0。"/>
+                                <TextBlock Text="{Binding ReciprocateText}" Foreground="#E6EDF3"
+                                           FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 同步运动 -->
+                        <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Panel}">
+                            <StackPanel>
+                                <TextBlock Text="同步运动" Style="{StaticResource PanelTitle}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="从轴号" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource Field}" Width="80"
+                                             Text="{Binding SyncFollowAxisText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="主轴号" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource Field}" Width="80"
+                                             Text="{Binding SyncDrivingAxisText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="同步倍率" Style="{StaticResource Label}" Width="64"/>
+                                    <TextBox Style="{StaticResource Field}" Width="80"
+                                             Text="{Binding SyncRatioText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <Button Content="启动同步" Style="{StaticResource Action}" Width="110" Margin="0,10,0,2"
+                                        Command="{Binding StartSyncCommand}"/>
+                                <Button Content="取消同步" Style="{StaticResource Action}" Width="110"
+                                        Command="{Binding StopSyncCommand}"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                           Text="从轴跟随主轴，倍率是脉冲个数的比例，两轴脉冲当量不同时要自己换算。取消同步是对从轴发 CANCEL。"/>
+                                <TextBlock Text="{Binding SyncText}" Foreground="#E6EDF3"
+                                           FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 插补运动 -->
+                        <Border Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Panel}">
+                            <StackPanel>
+                                <TextBlock Text="插补运动" Style="{StaticResource PanelTitle}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="插补速度" Style="{StaticResource Label}"/>
+                                    <TextBox x:Name="InterpSpeedBox" Style="{StaticResource Field}" Width="70"
+                                             Text="{Binding InterpSpeedText, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <RadioButton Content="相对" Style="{StaticResource Choice}" Margin="16,0,10,0"
+                                                 GroupName="InterpMode" IsChecked="{Binding IsRelativeInterp}"/>
+                                    <RadioButton Content="绝对" Style="{StaticResource Choice}"
+                                                 GroupName="InterpMode" IsChecked="{Binding IsAbsoluteInterp}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <Button x:Name="LineInterpButton" Content="直线运动" Style="{StaticResource Action}" Width="76" Margin="0,2,6,2"
+                                            Command="{Binding LineInterpCommand}"/>
+                                    <Button x:Name="ArcInterpButton" Content="圆弧运动" Style="{StaticResource Action}" Width="76" Margin="0,2,6,2"
+                                            Command="{Binding ArcInterpCommand}"/>
+                                    <Button x:Name="CircInterpButton" Content="圆心画弧" Style="{StaticResource Action}" Width="76" Margin="0,2,6,2"
+                                            Command="{Binding CircInterpCommand}"/>
+                                    <Button x:Name="StopInterpButton" Content="停止" Style="{StaticResource Action}" Width="76" Margin="0,2,6,2"
+                                            Command="{Binding StopInterpCommand}"/>
+                                    <Button x:Name="ClearInterpPositionButton" Content="位置清零" Style="{StaticResource Action}" Width="76"
+                                            Command="{Binding ClearInterpPositionCommand}"/>
+                                </StackPanel>
+
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="直线插补" Style="{StaticResource Hint}" Margin="0,0,0,2"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="参与轴" Style="{StaticResource Label}"/>
+                                            <CheckBox x:Name="UseXBox" Content="X" Style="{StaticResource Tick}" IsChecked="{Binding UseX}"/>
+                                            <CheckBox x:Name="UseYBox" Content="Y" Style="{StaticResource Tick}" IsChecked="{Binding UseY}"/>
+                                            <CheckBox x:Name="UseZBox" Content="Z" Style="{StaticResource Tick}" IsChecked="{Binding UseZ}"/>
                                         </StackPanel>
-                                        <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                                            <Button x:Name="HomeButton" Content="回零" Style="{StaticResource Action}" Width="84"
-                                                    Command="{Binding HomeCommand}"/>
-                                            <Button x:Name="HomeStopButton" Content="停止" Style="{StaticResource Action}" Width="84"
-                                                    Command="{Binding HomeStopCommand}"/>
-                                            <Button x:Name="ClearPositionButton" Content="坐标清零" Style="{StaticResource Action}" Width="84"
-                                                    Command="{Binding ClearPositionCommand}"/>
-                                            <Button x:Name="ClearAlarmButton" Content="报警清除" Style="{StaticResource Action}" Width="84"
-                                                    Command="{Binding ClearAlarmCommand}"/>
-                                            <RadioButton Content="IN有效状态ON" Style="{StaticResource Choice}" Margin="0,10,0,0"
-                                                         GroupName="HomeInputPolarity" IsChecked="{Binding IsInputActiveOn}"/>
-                                            <RadioButton Content="IN有效状态OFF" Style="{StaticResource Choice}"
-                                                         GroupName="HomeInputPolarity" IsChecked="{Binding IsInputActiveOff}"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="位置 X" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox x:Name="GoalXBox" Style="{StaticResource Field}" Width="70"
+                                                     Text="{Binding GoalXText, UpdateSourceTrigger=PropertyChanged}"/>
                                         </StackPanel>
-                                    </Grid>
-                                    <TextBlock x:Name="HomeText" Text="{Binding HomeText}" Foreground="#E6EDF3"
-                                               FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
-                                    <TextBlock Foreground="#8B949E" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
-                                               Text="回零会先把高速、爬行速度、原点/限位输入口和输入电平写进控制器，再发 DATUM。ZMC 控制器输入 OFF 视为有信号，常开传感器要选「IN有效状态ON」。回零指令后不能直接接绝对移动。坐标清零只改指令坐标，电机不动。"/>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- 往复运动 -->
-                            <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource Panel}">
-                                <StackPanel>
-                                    <TextBlock Text="往复运动" Style="{StaticResource PanelTitle}"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="位置 A" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80"
-                                                 Text="{Binding ReciprocatePosAText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="位置 B" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80"
-                                                 Text="{Binding ReciprocatePosBText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="到位延时" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80"
-                                                 Text="{Binding ReciprocateDelayText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="往返次数" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80"
-                                                 Text="{Binding ReciprocateCountText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                        <Button Content="开始执行" Style="{StaticResource Action}" Width="84" Margin="0,2,8,2"
-                                                Command="{Binding StartReciprocateCommand}"/>
-                                        <Button Content="停止" Style="{StaticResource Action}" Width="84"
-                                                Command="{Binding StopReciprocateCommand}"/>
-                                    </StackPanel>
-                                    <TextBlock Foreground="#8B949E" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
-                                               Text="轴在 A、B 两个绝对位置之间来回，整串指令一次放进缓冲，中途不经过上位机。速度用单轴运动面板的「运动速度」；落点按当前零点算，现在没回零就是上电时的 0。"/>
-                                    <TextBlock Text="{Binding ReciprocateText}" Foreground="#E6EDF3"
-                                               FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- 同步运动 -->
-                            <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Panel}">
-                                <StackPanel>
-                                    <TextBlock Text="同步运动" Style="{StaticResource PanelTitle}"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="从轴号" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80"
-                                                 Text="{Binding SyncFollowAxisText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="主轴号" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80"
-                                                 Text="{Binding SyncDrivingAxisText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="同步倍率" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80"
-                                                 Text="{Binding SyncRatioText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <Button Content="启动同步" Style="{StaticResource Action}" Width="110" Margin="0,10,0,2"
-                                            Command="{Binding StartSyncCommand}"/>
-                                    <Button Content="取消同步" Style="{StaticResource Action}" Width="110"
-                                            Command="{Binding StopSyncCommand}"/>
-                                    <TextBlock Foreground="#8B949E" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
-                                               Text="从轴跟随主轴，倍率是脉冲个数的比例，两轴脉冲当量不同时要自己换算。取消同步是对从轴发 CANCEL。"/>
-                                    <TextBlock Text="{Binding SyncText}" Foreground="#E6EDF3"
-                                               FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- 轴参数 -->
-                            <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource Panel}">
-                                <StackPanel>
-                                    <TextBlock Text="轴参数" Style="{StaticResource PanelTitle}"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="轴类型" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80" Text="{Binding AtypeText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="脉冲当量" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80" Text="{Binding UnitsText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="轴加速度" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80"
-                                                 Text="{Binding AccelText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="轴减速度" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80"
-                                                 Text="{Binding DecelText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="S曲线" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80" Text="{Binding SrampText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="急停速度" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80" Text="{Binding FastDecText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="脉冲模式" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="80" Text="{Binding PulseModeText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- 单轴运动 -->
-                            <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource Panel}">
-                                <StackPanel>
-                                    <TextBlock Text="单轴运动" Style="{StaticResource PanelTitle}"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="轴号" Style="{StaticResource Label}" Width="64"/>
-                                        <ComboBox Width="110" Height="24" FontSize="12"
-                                                  ItemsSource="{Binding AxisOptions}" DisplayMemberPath="Label" SelectedValuePath="Axis"
-                                                  SelectedValue="{Binding SelectedAxis}"/>
-                                    </StackPanel>
-                                    <TextBlock Text="点动" Foreground="#8B949E" FontSize="12" Margin="0,8,0,2"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="点动速度" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="60"
-                                                 Text="{Binding JogSpeedText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button x:Name="JogPlusButton" Content="+" Style="{StaticResource Action}" Width="70" Margin="0,2,8,2"
-                                                IsEnabled="{Binding IsConnected}"/>
-                                        <Button x:Name="JogMinusButton" Content="−" Style="{StaticResource Action}" Width="70"
-                                                IsEnabled="{Binding IsConnected}"/>
-                                    </StackPanel>
-                                    <TextBlock Foreground="#8B949E" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
-                                               Text="按住才动，松开即停。点动、点位、绝对定位共用控制器的 SPEED，下发时各自写入自己的速度。"/>
-
-                                    <TextBlock Text="传送带连续运行" Foreground="#8B949E" FontSize="12" Margin="0,8,0,2"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="运行速度" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox Style="{StaticResource Field}" Width="60"
-                                                 Text="{Binding ConveyorSpeedText, UpdateSourceTrigger=PropertyChanged}"/>
-                                        <Button Content="{Binding ConveyorButtonText}" Style="{StaticResource Action}" Width="110" Margin="8,2,0,2"
-                                                Command="{Binding ToggleConveyorRunCommand}"/>
-                                    </StackPanel>
-                                    <TextBlock Foreground="#8B949E" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
-                                               Text="轴 3 发一次 VMOVE 就一直走，再点一次发 CANCEL 停，切页不会停。速度单位 units/s，按 1000 unit = 1 mm 时数值就是 mm/s。位置超过 2000 时上位机把指令坐标写回 0，电机不停。"/>
-                                    <TextBlock Text="{Binding ConveyorText}" Foreground="#E6EDF3"
-                                               FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"/>
-
-                                    <TextBlock Text="定位" Foreground="#8B949E" FontSize="12" Margin="0,8,0,2"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton Content="绝对运动" Style="{StaticResource Choice}" GroupName="SingleMoveMode"
-                                                     IsChecked="{Binding IsAbsoluteMove}"/>
-                                        <RadioButton Content="相对运动" Style="{StaticResource Choice}" GroupName="SingleMoveMode"
-                                                     IsChecked="{Binding IsRelativeMove}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="运动速度" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox x:Name="SpeedBox" Style="{StaticResource Field}" Width="70"
-                                                 Text="{Binding SpeedText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding MoveValueLabel}" Style="{StaticResource Label}" Width="64"/>
-                                        <TextBox x:Name="MoveValueBox" Style="{StaticResource Field}" Width="70"
-                                                 Text="{Binding MoveValueText, UpdateSourceTrigger=PropertyChanged}"/>
-                                        <Button x:Name="MoveButton" Content="执行" Style="{StaticResource Action}" Width="60" Margin="8,2,0,2"
-                                                Command="{Binding MoveCommand}"/>
-                                    </StackPanel>
-                                    <TextBlock Foreground="#8B949E" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
-                                               Text="绝对按坐标原点算目标位置；相对按当前位置算增量，可正可负。"/>
-
-                                    <TextBlock Text="运动控制" Foreground="#8B949E" FontSize="12" Margin="0,8,0,2"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button x:Name="PauseButton" Content="暂停" Style="{StaticResource Action}" Width="70" Margin="0,2,6,2"
-                                                Command="{Binding PauseCommand}"/>
-                                        <Button x:Name="ResumeButton" Content="继续" Style="{StaticResource Action}" Width="70"
-                                                Command="{Binding ResumeCommand}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button x:Name="EnableButton" Content="使能" Style="{StaticResource Action}" Width="70" Margin="0,2,6,2"
-                                                Command="{Binding EnableAxisCommand}"/>
-                                        <Button x:Name="DisableButton" Content="关闭使能" Style="{StaticResource Action}" Width="76"
-                                                Command="{Binding DisableAxisCommand}"/>
-                                    </StackPanel>
-                                    <TextBlock x:Name="MoveText" Text="{Binding MoveText}" Foreground="#E6EDF3"
-                                               FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- 插补运动 -->
-                            <Border Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Panel}">
-                                <StackPanel>
-                                    <TextBlock Text="插补运动" Style="{StaticResource PanelTitle}"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="插补速度" Style="{StaticResource Label}"/>
-                                        <TextBox x:Name="InterpSpeedBox" Style="{StaticResource Field}" Width="70"
-                                                 Text="{Binding InterpSpeedText, UpdateSourceTrigger=PropertyChanged}"/>
-                                        <RadioButton Content="相对" Style="{StaticResource Choice}" Margin="16,0,10,0"
-                                                     GroupName="InterpMode" IsChecked="{Binding IsRelativeInterp}"/>
-                                        <RadioButton Content="绝对" Style="{StaticResource Choice}"
-                                                     GroupName="InterpMode" IsChecked="{Binding IsAbsoluteInterp}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                        <Button x:Name="LineInterpButton" Content="直线运动" Style="{StaticResource Action}" Width="76" Margin="0,2,6,2"
-                                                Command="{Binding LineInterpCommand}"/>
-                                        <Button x:Name="ArcInterpButton" Content="圆弧运动" Style="{StaticResource Action}" Width="76" Margin="0,2,6,2"
-                                                Command="{Binding ArcInterpCommand}"/>
-                                        <Button x:Name="CircInterpButton" Content="圆心画弧" Style="{StaticResource Action}" Width="76" Margin="0,2,6,2"
-                                                Command="{Binding CircInterpCommand}"/>
-                                        <Button x:Name="StopInterpButton" Content="停止" Style="{StaticResource Action}" Width="76" Margin="0,2,6,2"
-                                                Command="{Binding StopInterpCommand}"/>
-                                        <Button x:Name="ClearInterpPositionButton" Content="位置清零" Style="{StaticResource Action}" Width="76"
-                                                Command="{Binding ClearInterpPositionCommand}"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="位置 Y" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox x:Name="GoalYBox" Style="{StaticResource Field}" Width="70"
+                                                     Text="{Binding GoalYText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="位置 Z" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox x:Name="GoalZBox" Style="{StaticResource Field}" Width="70"
+                                                     Text="{Binding GoalZText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
                                     </StackPanel>
 
-                                    <Grid Margin="0,8,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-
-                                        <StackPanel Grid.Column="0">
-                                            <TextBlock Text="直线插补" Foreground="#8B949E" FontSize="12" Margin="0,0,0,2"/>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="参与轴" Style="{StaticResource Label}"/>
-                                                <CheckBox x:Name="UseXBox" Content="X" Style="{StaticResource Tick}" IsChecked="{Binding UseX}"/>
-                                                <CheckBox x:Name="UseYBox" Content="Y" Style="{StaticResource Tick}" IsChecked="{Binding UseY}"/>
-                                                <CheckBox x:Name="UseZBox" Content="Z" Style="{StaticResource Tick}" IsChecked="{Binding UseZ}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="位置 X" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox x:Name="GoalXBox" Style="{StaticResource Field}" Width="70"
-                                                         Text="{Binding GoalXText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="位置 Y" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox x:Name="GoalYBox" Style="{StaticResource Field}" Width="70"
-                                                         Text="{Binding GoalYText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="位置 Z" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox x:Name="GoalZBox" Style="{StaticResource Field}" Width="70"
-                                                         Text="{Binding GoalZText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                        <TextBlock Text="三点圆弧（起点是当前位置）" Style="{StaticResource Hint}" Margin="0,0,0,2"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="中间点 X" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox x:Name="MidXBox" Style="{StaticResource Field}" Width="70"
+                                                     Text="{Binding MidXText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="中间点 Y" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox x:Name="MidYBox" Style="{StaticResource Field}" Width="70"
+                                                     Text="{Binding MidYText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="终点 X" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox x:Name="ArcEndXBox" Style="{StaticResource Field}" Width="70"
+                                                     Text="{Binding ArcEndXText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="终点 Y" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox x:Name="ArcEndYBox" Style="{StaticResource Field}" Width="70"
+                                                     Text="{Binding ArcEndYText, UpdateSourceTrigger=PropertyChanged}"/>
                                         </StackPanel>
 
-                                        <StackPanel Grid.Column="1" Margin="10,0,0,0">
-                                            <TextBlock Text="三点圆弧（起点是当前位置）" Foreground="#8B949E" FontSize="12" Margin="0,0,0,2"/>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="中间点 X" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox x:Name="MidXBox" Style="{StaticResource Field}" Width="70"
-                                                         Text="{Binding MidXText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="中间点 Y" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox x:Name="MidYBox" Style="{StaticResource Field}" Width="70"
-                                                         Text="{Binding MidYText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="终点 X" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox x:Name="ArcEndXBox" Style="{StaticResource Field}" Width="70"
-                                                         Text="{Binding ArcEndXText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="终点 Y" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox x:Name="ArcEndYBox" Style="{StaticResource Field}" Width="70"
-                                                         Text="{Binding ArcEndYText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-
-                                            <TextBlock Text="圆心画弧" Foreground="#8B949E" FontSize="12" Margin="0,8,0,2"/>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="X轴" Style="{StaticResource Label}"/>
-                                                <ComboBox Width="54" Height="24" FontSize="12" SelectedIndex="{Binding CircAxisX}">
-                                                    <ComboBoxItem Content="0"/>
-                                                    <ComboBoxItem Content="1"/>
-                                                </ComboBox>
-                                                <TextBlock Text="Y轴" Style="{StaticResource Label}" Margin="10,0,6,0"/>
-                                                <ComboBox Width="54" Height="24" FontSize="12" SelectedIndex="{Binding CircAxisY}">
-                                                    <ComboBoxItem Content="0"/>
-                                                    <ComboBoxItem Content="1"/>
-                                                </ComboBox>
-                                                <RadioButton Content="逆时针" Style="{StaticResource Choice}" Margin="14,0,10,0"
-                                                             GroupName="CircDirection" IsChecked="{Binding IsCircCounterClockwise}"/>
-                                                <RadioButton Content="顺时针" Style="{StaticResource Choice}"
-                                                             GroupName="CircDirection" IsChecked="{Binding IsCircClockwise}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="圆心 X" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox Style="{StaticResource Field}" Width="70"
-                                                         Text="{Binding CircCenterXText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="圆心 Y" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox Style="{StaticResource Field}" Width="70"
-                                                         Text="{Binding CircCenterYText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="终点 X" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox Style="{StaticResource Field}" Width="70"
-                                                         Text="{Binding CircEndXText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="终点 Y" Style="{StaticResource Label}" Width="64"/>
-                                                <TextBox Style="{StaticResource Field}" Width="70"
-                                                         Text="{Binding CircEndYText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
+                                        <TextBlock Text="圆心画弧" Style="{StaticResource Hint}" Margin="0,8,0,2"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="X轴" Style="{StaticResource Label}"/>
+                                            <ComboBox Width="54" Height="24" FontSize="12" SelectedIndex="{Binding CircAxisX}">
+                                                <ComboBoxItem Content="0"/>
+                                                <ComboBoxItem Content="1"/>
+                                            </ComboBox>
+                                            <TextBlock Text="Y轴" Style="{StaticResource Label}" Margin="10,0,6,0"/>
+                                            <ComboBox Width="54" Height="24" FontSize="12" SelectedIndex="{Binding CircAxisY}">
+                                                <ComboBoxItem Content="0"/>
+                                                <ComboBoxItem Content="1"/>
+                                            </ComboBox>
+                                            <RadioButton Content="逆时针" Style="{StaticResource Choice}" Margin="14,0,10,0"
+                                                         GroupName="CircDirection" IsChecked="{Binding IsCircCounterClockwise}"/>
+                                            <RadioButton Content="顺时针" Style="{StaticResource Choice}"
+                                                         GroupName="CircDirection" IsChecked="{Binding IsCircClockwise}"/>
                                         </StackPanel>
-                                    </Grid>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="圆心 X" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox Style="{StaticResource Field}" Width="70"
+                                                     Text="{Binding CircCenterXText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="圆心 Y" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox Style="{StaticResource Field}" Width="70"
+                                                     Text="{Binding CircCenterYText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="终点 X" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox Style="{StaticResource Field}" Width="70"
+                                                     Text="{Binding CircEndXText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="终点 Y" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox Style="{StaticResource Field}" Width="70"
+                                                     Text="{Binding CircEndYText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
 
-                                    <TextBlock x:Name="InterpText" Text="{Binding InterpText}" Foreground="#E6EDF3"
-                                               FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </ScrollViewer>
-                </TabItem>
+                                <TextBlock x:Name="InterpText" Text="{Binding InterpText}" Foreground="#E6EDF3"
+                                           FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
 
-                <TabItem Header="轴参数">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <Grid Margin="0,4,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
+            <TabItem Header="回零/参数">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
 
-                            <Border Grid.Column="0" Style="{StaticResource Panel}" Width="300">
+                        <!-- 回零运动 -->
+                        <Border Grid.Column="0" Style="{StaticResource Panel}">
+                            <StackPanel>
+                                <TextBlock Text="回零运动" Style="{StaticResource PanelTitle}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="回零高速" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox Style="{StaticResource Field}" Width="80"
+                                                     Text="{Binding HomeSpeedText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="回零低速" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox Style="{StaticResource Field}" Width="80"
+                                                     Text="{Binding HomeCreepText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="回零模式" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox Style="{StaticResource Field}" Width="80"
+                                                     Text="{Binding HomeModeText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="回零IN" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox Style="{StaticResource Field}" Width="80"
+                                                     Text="{Binding HomeDatumInText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="正限位IN" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox Style="{StaticResource Field}" Width="80"
+                                                     Text="{Binding HomeFwdInText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="负限位IN" Style="{StaticResource Label}" Width="64"/>
+                                            <TextBox Style="{StaticResource Field}" Width="80"
+                                                     Text="{Binding HomeRevInText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                        <Button x:Name="HomeButton" Content="回零" Style="{StaticResource Action}" Width="84"
+                                                Command="{Binding HomeCommand}"/>
+                                        <Button x:Name="HomeStopButton" Content="停止" Style="{StaticResource Action}" Width="84"
+                                                Command="{Binding HomeStopCommand}"/>
+                                        <Button x:Name="ClearPositionButton" Content="坐标清零" Style="{StaticResource Action}" Width="84"
+                                                Command="{Binding ClearPositionCommand}"/>
+                                        <Button x:Name="ClearAlarmButton" Content="报警清除" Style="{StaticResource Action}" Width="84"
+                                                Command="{Binding ClearAlarmCommand}"/>
+                                        <RadioButton Content="IN有效状态ON" Style="{StaticResource Choice}" Margin="0,10,0,0"
+                                                     GroupName="HomeInputPolarity" IsChecked="{Binding IsInputActiveOn}"/>
+                                        <RadioButton Content="IN有效状态OFF" Style="{StaticResource Choice}"
+                                                     GroupName="HomeInputPolarity" IsChecked="{Binding IsInputActiveOff}"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock x:Name="HomeText" Text="{Binding HomeText}" Foreground="#E6EDF3"
+                                           FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
+                                           Text="回零会先把高速、爬行速度、原点/限位输入口和输入电平写进控制器，再发 DATUM。ZMC 控制器输入 OFF 视为有信号，常开传感器要选「IN有效状态ON」。回零指令后不能直接接绝对移动。坐标清零只改指令坐标，电机不动。"/>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel Grid.Column="1">
+                            <!-- 轴基本参数 -->
+                            <Border Style="{StaticResource Panel}">
                                 <StackPanel>
-                                    <TextBlock Text="轴基本参数" Style="{StaticResource PanelTitle}"/>
+                                    <TextBlock Text="轴基本参数（所选轴）" Style="{StaticResource PanelTitle}"/>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="轴号" Style="{StaticResource Label}" Width="90"/>
                                         <ComboBox Width="120" Height="24" FontSize="12"
@@ -605,7 +546,8 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Grid.Column="1" Style="{StaticResource Panel}" Width="220" VerticalAlignment="Top">
+                            <!-- 参数操作 -->
+                            <Border Style="{StaticResource Panel}">
                                 <StackPanel>
                                     <TextBlock Text="参数操作" Style="{StaticResource PanelTitle}"/>
                                     <StackPanel Orientation="Horizontal">
@@ -622,135 +564,136 @@
                                     </StackPanel>
                                     <TextBlock x:Name="ParamText" Text="{Binding ParamText}" Foreground="#E6EDF3"
                                                FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
-                                    <TextBlock Foreground="#8B949E" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0"
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
                                                Text="「读取设置」把这个轴的 11 项参数一次读出来填进输入框；「写入设置」会把 11 项全部写回控制器，写之前先弹确认框列出原值和新值。导出和加载配置放到配方页做，这里不做。"/>
                                 </StackPanel>
                             </Border>
-                        </Grid>
-                    </ScrollViewer>
-                </TabItem>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
 
-                <TabItem Header="IO">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <Grid Margin="0,4,0,0">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
+            <TabItem Header="IO">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid Margin="0,4,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
 
-                            <Border Grid.Row="0" Style="{StaticResource Panel}">
-                                <StackPanel>
-                                    <TextBlock Text="输入状态（只读）" Style="{StaticResource PanelTitle}"/>
-                                    <ItemsControl ItemsSource="{Binding InputPoints}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <UniformGrid Columns="4"/>
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <StackPanel Orientation="Horizontal" Margin="0,3">
-                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Label}" Width="34"/>
-                                                    <TextBox Style="{StaticResource ReadField}" Width="40" Text="{Binding Value}"/>
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Grid.Row="1" Style="{StaticResource Panel}">
-                                <StackPanel>
-                                    <TextBlock Text="输出强制" Style="{StaticResource PanelTitle}"/>
-                                    <ItemsControl ItemsSource="{Binding OutputPoints}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <UniformGrid Columns="4"/>
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <CheckBox Content="{Binding Name}" Style="{StaticResource Tick}" Margin="0,6"
-                                                          IsChecked="{Binding IsOn, Mode=TwoWay}"
-                                                          Command="{Binding DataContext.SetOutputCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                          CommandParameter="{Binding Index}"/>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
-
-                            <StackPanel Grid.Row="2" Margin="8,4,8,0">
-                                <TextBlock Foreground="#8B949E" FontSize="12" TextWrapping="Wrap"
-                                           Text="通道数按控制器型号定，这里先按 16 路占位。输入只读，输出勾选即强制输出。"/>
-                                <TextBlock Text="{Binding IoText}" Foreground="#E6EDF3" FontSize="12"
-                                           Margin="0,6,0,0" TextWrapping="Wrap"/>
+                        <Border Grid.Row="0" Style="{StaticResource Panel}">
+                            <StackPanel>
+                                <TextBlock Text="输入状态（只读）" Style="{StaticResource PanelTitle}"/>
+                                <ItemsControl ItemsSource="{Binding InputPoints}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="4"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="0,3">
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Label}" Width="34"/>
+                                                <TextBox Style="{StaticResource ReadField}" Width="40" Text="{Binding Value}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
-                        </Grid>
-                    </ScrollViewer>
-                </TabItem>
-            </TabControl>
+                        </Border>
 
-            <!-- 监控表格常驻右侧，任何页签下都能看到轴的位置和状态 -->
-            <Border Grid.Column="1" Style="{StaticResource Panel}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
+                        <Border Grid.Row="1" Style="{StaticResource Panel}">
+                            <StackPanel>
+                                <TextBlock Text="输出强制" Style="{StaticResource PanelTitle}"/>
+                                <ItemsControl ItemsSource="{Binding OutputPoints}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="4"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Content="{Binding Name}" Style="{StaticResource Tick}" Margin="0,6"
+                                                      IsChecked="{Binding IsOn, Mode=TwoWay}"
+                                                      Command="{Binding DataContext.SetOutputCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      CommandParameter="{Binding Index}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
 
-                    <StackPanel Grid.Row="0">
-                        <TextBlock Text="四轴实时监控" Foreground="#E6EDF3" FontSize="16"/>
-                        <TextBlock Text="刷新间隔 200 ms（约 5 次/秒，非硬实时）" Foreground="#8B949E" FontSize="12" Margin="0,4,0,10"/>
-                        <DataGrid x:Name="AxisGrid" AutoGenerateColumns="False" IsReadOnly="True"
-                                  ItemsSource="{Binding AxisRows}"
-                                  CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
-                                  CanUserSortColumns="False" HeadersVisibility="Column" MinRowHeight="40"
-                                  Background="#252A31" Foreground="#E6EDF3" RowBackground="#252A31"
-                                  AlternatingRowBackground="#2E343C" BorderBrush="#3A424D" GridLinesVisibility="Horizontal"
-                                  HorizontalGridLinesBrush="#3A424D" HorizontalScrollBarVisibility="Auto">
-                            <DataGrid.ColumnHeaderStyle>
-                                <Style TargetType="DataGridColumnHeader">
-                                    <Setter Property="Background" Value="#171A1F"/>
-                                    <Setter Property="Foreground" Value="#C9D1D9"/>
-                                    <Setter Property="Padding" Value="6"/>
-                                    <Setter Property="FontSize" Value="12"/>
-                                </Style>
-                            </DataGrid.ColumnHeaderStyle>
-                            <DataGrid.CellStyle>
-                                <Style TargetType="DataGridCell">
-                                    <Setter Property="Padding" Value="6,0"/>
-                                    <Setter Property="VerticalContentAlignment" Value="Center"/>
-                                    <Setter Property="FontSize" Value="12"/>
-                                </Style>
-                            </DataGrid.CellStyle>
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="轴" Binding="{Binding Name}" Width="56"/>
-                                <DataGridTextColumn Header="位置 DPOS" Binding="{Binding Position}" Width="88"/>
-                                <DataGridTextColumn Header="运动状态" Binding="{Binding State}" Width="68"/>
-                                <DataGridTextColumn Header="使能" Binding="{Binding Enabled}" Width="64"/>
-                                <DataGridTextColumn Header="状态码" Binding="{Binding Status}" Width="92"/>
-                                <DataGridTextColumn Header="状态说明" Binding="{Binding StatusText}" Width="*">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="TextWrapping" Value="Wrap"/>
-                                            <Setter Property="Padding" Value="0,4"/>
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                        <TextBlock x:Name="MonitorText" Text="{Binding MonitorText}" Foreground="#C9D1D9"
-                                   FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
-                    </StackPanel>
+                        <StackPanel Grid.Row="2" Margin="8,4,8,0">
+                            <TextBlock Style="{StaticResource Hint}" Text="通道数按控制器型号定，这里先按 16 路占位。输入只读，输出勾选即强制输出。"/>
+                            <TextBlock Text="{Binding IoText}" Foreground="#E6EDF3" FontSize="12"
+                                       Margin="0,6,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
 
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
-                        <TextBlock Foreground="#8B949E" FontSize="12" TextWrapping="Wrap"
-                                   Text="DPOS 是控制器的指令位置，不是编码器反馈；单位由 UNITS 决定，按每毫米脉冲数设置时为 mm。&#10;&#10;运动/停止来自 IDLE；“停止”不代表已回零或已到指定目标。状态码是 AXISSTATUS 原始值，状态说明按手册位表逐位翻译（位号对应 2 的幂），未定义的位只报位号。&#10;&#10;急停按 RAPIDSTOP 模式 2：取消当前运动和缓冲运动，减速度取 FASTDEC 与 DECEL 中较大者。急停后必须等轴显示「停止」才能再下发绝对移动。"/>
-                    </ScrollViewer>
-                </Grid>
-            </Border>
-        </Grid>
+        <!-- 轴状态常驻右侧，任何页签下都能看到；连接/断开与急停在实时监控页 -->
+        <Border Grid.Column="1" Style="{StaticResource Panel}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="四轴实时监控" Foreground="#E6EDF3" FontSize="16"/>
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,2"
+                               Text="连接/断开、急停和 Unity 仿真控制已移至「实时监控」页；本页读取共享连接状态，未连接时手动命令不可用。"/>
+                    <TextBlock Text="刷新间隔 200 ms（约 5 次/秒，非硬实时）" Style="{StaticResource Hint}" Margin="0,0,0,10"/>
+                    <DataGrid x:Name="AxisGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              ItemsSource="{Binding AxisRows}"
+                              CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                              CanUserSortColumns="False" HeadersVisibility="Column" MinRowHeight="40"
+                              Background="#252A31" Foreground="#E6EDF3" RowBackground="#252A31"
+                              AlternatingRowBackground="#2E343C" BorderBrush="#3A424D" GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="#3A424D" HorizontalScrollBarVisibility="Auto">
+                        <DataGrid.ColumnHeaderStyle>
+                            <Style TargetType="DataGridColumnHeader">
+                                <Setter Property="Background" Value="#171A1F"/>
+                                <Setter Property="Foreground" Value="#C9D1D9"/>
+                                <Setter Property="Padding" Value="6"/>
+                                <Setter Property="FontSize" Value="12"/>
+                            </Style>
+                        </DataGrid.ColumnHeaderStyle>
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell">
+                                <Setter Property="Padding" Value="6,0"/>
+                                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                <Setter Property="FontSize" Value="12"/>
+                            </Style>
+                        </DataGrid.CellStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="轴" Binding="{Binding Name}" Width="56"/>
+                            <DataGridTextColumn Header="位置 DPOS" Binding="{Binding Position}" Width="88"/>
+                            <DataGridTextColumn Header="运动状态" Binding="{Binding State}" Width="68"/>
+                            <DataGridTextColumn Header="使能" Binding="{Binding Enabled}" Width="64"/>
+                            <DataGridTextColumn Header="状态码" Binding="{Binding Status}" Width="92"/>
+                            <DataGridTextColumn Header="状态说明" Binding="{Binding StatusText}" Width="*" MinWidth="110">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                        <Setter Property="Padding" Value="0,4"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock x:Name="MonitorText" Text="{Binding MonitorText}" Foreground="#C9D1D9"
+                               FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,10,0,0">
+                    <TextBlock Style="{StaticResource Hint}"
+                               Text="DPOS 是控制器的指令位置，不是编码器反馈；单位由 UNITS 决定，按每毫米脉冲数设置时为 mm。&#10;&#10;运动/停止来自 IDLE；“停止”不代表已回零或已到指定目标。状态码是 AXISSTATUS 原始值，状态说明按手册位表逐位翻译（位号对应 2 的幂），未定义的位只报位号。&#10;&#10;急停按 RAPIDSTOP 模式 2：取消当前运动和缓冲运动，减速度取 FASTDEC 与 DECEL 中较大者。急停后必须等轴显示「停止」才能再下发绝对移动。"/>
+                </ScrollViewer>
+            </Grid>
+        </Border>
     </Grid>
 </UserControl>

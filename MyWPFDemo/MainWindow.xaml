@@ -33,8 +33,9 @@
         <DataTemplate DataType="{x:Type vm:AlarmViewModel}">
             <pages:AlarmPage/>
         </DataTemplate>
+        <!-- 生产记录页只读展示生产记录与共享料盘状态；原 ProductionPage 暂时保留未挂载 -->
         <DataTemplate DataType="{x:Type vm:ProductionViewModel}">
-            <pages:ProductionPage/>
+            <pages:ProductionRecordsPage/>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:LogViewModel}">
             <pages:LogPage/>

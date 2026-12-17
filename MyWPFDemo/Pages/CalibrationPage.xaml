@@ -1,168 +1,271 @@
 <UserControl x:Class="MyWPFDemo.Pages.CalibrationPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <TabControl Background="Transparent" BorderThickness="0">
+    <UserControl.Resources>
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="Background" Value="#252A31"/>
+            <Setter Property="BorderBrush" Value="#3A424D"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="10"/>
+        </Style>
+        <Style x:Key="PanelTitle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#E6EDF3"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#8B949E"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#8B949E"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,0,0,3"/>
+        </Style>
+        <Style x:Key="FieldBox" TargetType="TextBox">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="MinWidth" Value="96"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style x:Key="DataGridText" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="GridHeader" TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#1E2227"/>
+            <Setter Property="Foreground" Value="#C9D1D9"/>
+            <Setter Property="BorderBrush" Value="#3A424D"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+            <Setter Property="Padding" Value="6,4"/>
+        </Style>
+    </UserControl.Resources>
 
-        <TabItem Header="像素当量">
-            <Grid Margin="0,12,0,0" DataContext="{Binding PixelScale}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="340"/>
-                </Grid.ColumnDefinitions>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*" MinWidth="320"/>
+            <ColumnDefinition Width="3*" MinWidth="440"/>
+        </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="载入的标定图片（Unity 相机导出）" Foreground="#C9D1D9" Margin="0,0,0,4"/>
-                    <Border BorderBrush="#30363D" BorderThickness="1" Background="#0D1117" HorizontalAlignment="Left">
-                        <Image Source="{Binding SourceImage}" Width="560" Stretch="Uniform"/>
-                    </Border>
+        <!-- 像素当量标定 -->
+        <Border Grid.Column="0" Style="{StaticResource Panel}" Margin="0,0,6,0"
+                DataContext="{Binding PixelScale}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*" MinHeight="140"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="像素当量标定" Style="{StaticResource PanelTitle}"/>
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                               Text="载入 Unity 导出的标定图片并填写实际圆直径，确认后写入 calibration.json。"/>
                 </StackPanel>
 
-                <ScrollViewer Grid.Column="1" Margin="16,0,0,0"
-                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel>
-                        <Button Content="选择图片…" Width="160" Height="36" HorizontalAlignment="Left"
-                                Command="{Binding SelectImageCommand}"/>
+                <Border Grid.Row="1" Margin="0,8,0,0" BorderBrush="#30363D" BorderThickness="1"
+                        Background="#0D1117" MinHeight="140">
+                    <Image Source="{Binding SourceImage}" Stretch="Uniform"/>
+                </Border>
 
-                        <TextBlock Text="标定圆实际直径（mm）" Foreground="#8B949E" Margin="0,16,0,0"/>
-                        <TextBox Height="30" Margin="0,4,0,0"
-                                 Text="{Binding RealDiameter, UpdateSourceTrigger=PropertyChanged}"/>
+                <StackPanel Grid.Row="2" Margin="0,10,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*" MinWidth="110"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
 
-                        <CheckBox Content="标定圆比背景暗" IsChecked="{Binding IsDarkObject}"
-                                  Foreground="#C9D1D9" Margin="0,12,0,0"/>
+                        <Button Grid.Column="0" Content="选择图片…" Style="{StaticResource ActionButton}"
+                                VerticalAlignment="Bottom" Command="{Binding SelectImageCommand}"/>
 
-                        <TextBlock Text="结果" Foreground="#8B949E" Margin="0,16,0,4"/>
-                        <TextBlock Text="{Binding ResultText}" Foreground="#E6EDF3" FontSize="14" TextWrapping="Wrap"/>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="标定圆实际直径（mm）" Style="{StaticResource FieldLabel}"/>
+                            <TextBox Style="{StaticResource FieldBox}"
+                                     Text="{Binding RealDiameter, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
 
-                        <Button Content="确认保存像素当量" Width="160" Height="36" Margin="0,16,0,0"
-                                HorizontalAlignment="Left" Command="{Binding SaveCommand}"/>
-                        <TextBlock Text="{Binding SavedText}" Foreground="#8B949E" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                        <CheckBox Grid.Column="4" Content="标定圆比背景暗" VerticalAlignment="Bottom"
+                                  Foreground="#C9D1D9" Margin="0,0,0,5" IsChecked="{Binding IsDarkObject}"/>
+                    </Grid>
 
-                        <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,16,0,0"
-                                   Text="流程：选一张 Unity 保存的标定图片 → 填这个圆的实际直径 → 上位机用现有视觉逻辑量出它在图上占多少像素 → 相除得到 mm/px → 确认后写进 calibration.json，重启仍然有效。&#10;&#10;图片读不出来、没检测到圆或直径填得不对时不会改动已保存的标定结果。"/>
-                    </StackPanel>
-                </ScrollViewer>
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button Content="确认保存像素当量" Style="{StaticResource ActionButton}"
+                                Margin="0,0,10,0" Command="{Binding SaveCommand}"/>
+                        <TextBlock Text="{Binding SavedText}" Foreground="#8B949E" FontSize="12"
+                                   VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </WrapPanel>
+
+                    <TextBlock Text="识别结果" Style="{StaticResource FieldLabel}" Margin="0,10,0,2"/>
+                    <TextBlock Text="{Binding ResultText}" Foreground="#E6EDF3" TextWrapping="Wrap"/>
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                               Text="图片读取、圆识别或直径校验失败时不会改动已保存的标定结果。"/>
+                </StackPanel>
             </Grid>
-        </TabItem>
+        </Border>
 
-        <TabItem Header="九点标定">
-            <Grid Margin="0,12,0,0" DataContext="{Binding NinePoint}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="380"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
+        <!-- 九点标定 -->
+        <Border Grid.Column="1" Style="{StaticResource Panel}" Margin="6,0,0,0"
+                DataContext="{Binding NinePoint}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="3*" MinHeight="210"/>
+                    <RowDefinition Height="2*" MinHeight="150"/>
+                </Grid.RowDefinitions>
 
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="当前点抓拍图（识别结果）" Foreground="#C9D1D9" Margin="0,0,0,4"/>
-                    <Border BorderBrush="#30363D" BorderThickness="1" Background="#0D1117"
-                            HorizontalAlignment="Left" MinHeight="200" Width="360">
-                        <Image Source="{Binding CaptureImage}" Stretch="Uniform"/>
-                    </Border>
-                    <TextBlock Text="{Binding ResultText}" Foreground="#E6EDF3" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="九点标定" Style="{StaticResource PanelTitle}"/>
+                    <TextBlock Text="{Binding CalibrationBoundsText}" Foreground="#E6EDF3"
+                               FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                               Text="自动逐点移动、放件并请求 Unity 拍照拟合仿射矩阵；失败或取消不会覆盖旧标定矩阵，也不会改动已有像素当量。"/>
                 </StackPanel>
 
-                <ScrollViewer Grid.Column="1" Margin="16,0,0,0"
-                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel>
-                        <TextBlock Text="{Binding CalibrationBoundsText}" Foreground="#E6EDF3" FontWeight="SemiBold"/>
-                        <TextBlock Foreground="#C9D1D9" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="自动流程：开始 → Unity 在吸嘴挂载点生成标定工件 → 逐点（Z 抬升、XY 走到目标并等到位、读 X/Y MPOS、Z 下降到放件高度并释放、吸嘴抬起移出相机视野、带 RequestId 拍照并识别圆心、返回记录位置重新吸起）→ 九点仿射拟合与残差校验。&#10;九个目标点为工件圆心机械坐标；轴目标 = 目标 − 吸嘴偏移；记录的圆心机械坐标 = 实际 MPOS + 吸嘴偏移。移出视野位置只用于避开相机，不属于九个标定点。&#10;只有九点全部成功且最大残差不超过阈值，才更新 CalibrationState 并保存 calibration.json；失败或取消不会覆盖旧矩阵，也不会改动已有 mm/px 像素当量。" />
-                        <TextBlock Foreground="#F59E0B" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="仿真说明：Unity 场景没有真空 IO 仿真，标定工件的释放/吸起由 Unity 标定专用模拟逻辑完成；普通传送带工件与飞拍逻辑不受影响。" />
+                <Grid Grid.Row="1" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" MinWidth="170"/>
+                        <ColumnDefinition Width="3*" MinWidth="250"/>
+                    </Grid.ColumnDefinitions>
 
-                        <TextBlock Text="流程参数（默认值按当前 Unity 场景估算，可按现场修改）"
-                                   Foreground="#8B949E" Margin="0,14,0,4"/>
-                        <WrapPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="吸嘴偏移 X" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="62" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding OffsetXText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="偏移 Y" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="62" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding OffsetYText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="Z 放件高度" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="62" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding PlaceZText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="Z 抬升高度" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="62" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding LiftZText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="移出视野 X" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="62" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding ParkXText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="移出视野 Y" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="62" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding ParkYText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="速度(mm/s)" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="56" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding SpeedText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="到位超时(s)" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="50" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding MoveTimeoutText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="最大允许残差(mm)" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="56" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding MaxResidualText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                        </WrapPanel>
-                        <TextBlock Foreground="#8B949E" TextWrapping="Wrap" FontSize="12"
-                                   Text="Z 正方向向上，抬升高度须大于放件高度；拍照请求/应答超时固定 3 秒；到位超时按单步轴运动计算。项目暂无独立轴软限位，九个标定目标点严格按标定矩形校验和限位。" />
+                    <Grid Grid.Column="0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*" MinHeight="110"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="当前点抓拍图（识别结果）"
+                                   Foreground="#C9D1D9" Margin="0,0,0,4"/>
+                        <Border Grid.Row="1" BorderBrush="#30363D" BorderThickness="1" Background="#0D1117"
+                                MinHeight="110">
+                            <Image Source="{Binding CaptureImage}" Stretch="Uniform"/>
+                        </Border>
+                        <TextBlock Grid.Row="2" Text="{Binding ResultText}" Foreground="#E6EDF3"
+                                   TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    </Grid>
 
-                        <WrapPanel Margin="0,10,0,0">
-                            <Button Content="开始九点标定" Height="34" MinWidth="130" Margin="0,0,10,6"
-                                    Command="{Binding StartCommand}"/>
-                            <Button Content="取消" Height="34" MinWidth="80" Margin="0,0,10,6"
-                                    Command="{Binding CancelCommand}"/>
-                            <TextBlock Text="{Binding ProgressText}" Foreground="#E6EDF3"
-                                       VerticalAlignment="Center" Margin="4,0,0,6"/>
-                        </WrapPanel>
+                    <ScrollViewer Grid.Column="1" Margin="12,0,0,0"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <TextBlock Text="流程参数（保存到 nine-point-settings.json）"
+                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                            <UniformGrid Columns="3">
+                                <StackPanel Margin="0,0,8,6">
+                                    <TextBlock Text="吸嘴偏移 X" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Style="{StaticResource FieldBox}"
+                                             Text="{Binding OffsetXText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,6">
+                                    <TextBlock Text="吸嘴偏移 Y" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Style="{StaticResource FieldBox}"
+                                             Text="{Binding OffsetYText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,6">
+                                    <TextBlock Text="Z 放件高度" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Style="{StaticResource FieldBox}"
+                                             Text="{Binding PlaceZText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,6">
+                                    <TextBlock Text="Z 抬升高度" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Style="{StaticResource FieldBox}"
+                                             Text="{Binding LiftZText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,6">
+                                    <TextBlock Text="移出视野 X" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Style="{StaticResource FieldBox}"
+                                             Text="{Binding ParkXText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,6">
+                                    <TextBlock Text="移出视野 Y" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Style="{StaticResource FieldBox}"
+                                             Text="{Binding ParkYText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,6">
+                                    <TextBlock Text="速度(mm/s)" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Style="{StaticResource FieldBox}"
+                                             Text="{Binding SpeedText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,6">
+                                    <TextBlock Text="到位超时(s)" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Style="{StaticResource FieldBox}"
+                                             Text="{Binding MoveTimeoutText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,6">
+                                    <TextBlock Text="最大允许残差(mm)" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Style="{StaticResource FieldBox}"
+                                             Text="{Binding MaxResidualText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                            </UniformGrid>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Z 正方向向上，抬升高度须大于放件高度；拍照请求超时固定 3 秒；九个标定点严格按标定矩形校验。"/>
 
-                        <TextBlock Text="运行状态" Foreground="#8B949E" Margin="0,6,0,2"/>
-                        <TextBlock Text="{Binding StatusText}" Foreground="#E6EDF3" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                        <TextBlock Text="{Binding ErrorText}" Foreground="#F87171" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button Content="开始九点标定" Style="{StaticResource ActionButton}"
+                                        Margin="0,0,8,6" Command="{Binding StartCommand}"/>
+                                <Button Content="取消" Style="{StaticResource ActionButton}"
+                                        MinWidth="72" Margin="0,0,10,6" Command="{Binding CancelCommand}"/>
+                                <TextBlock Text="{Binding ProgressText}" Foreground="#E6EDF3"
+                                           VerticalAlignment="Center" Margin="0,0,0,6"/>
+                            </WrapPanel>
 
-                        <TextBlock Text="当前点信息" Foreground="#8B949E" Margin="0,10,0,2"/>
-                        <TextBlock Text="{Binding CurrentPointText}" Foreground="#E6EDF3" TextWrapping="Wrap"/>
-                        <TextBlock Text="{Binding CurrentTargetText}" Foreground="#C9D1D9" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                        <TextBlock Text="{Binding CurrentMposText}" Foreground="#C9D1D9" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                        <TextBlock Text="{Binding CurrentRequestIdText}" Foreground="#C9D1D9" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                        <TextBlock Text="{Binding CurrentRecognitionText}" Foreground="#C9D1D9" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                        <TextBlock Text="{Binding CurrentResidualText}" Foreground="#C9D1D9" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                        <TextBlock Text="{Binding LiveMposText}" Foreground="#8B949E" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <TextBlock Text="运行状态" Style="{StaticResource FieldLabel}" Margin="0,4,0,2"/>
+                            <TextBlock Text="{Binding StatusText}" Foreground="#E6EDF3" FontWeight="SemiBold"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding ErrorText}" Foreground="#F87171" TextWrapping="Wrap"
+                                       Margin="0,2,0,0"/>
 
-                        <TextBlock Text="图像链路状态" Foreground="#8B949E" Margin="0,8,0,2"/>
-                        <TextBlock Text="{Binding ImageLinkStatus}" Foreground="#C9D1D9" TextWrapping="Wrap"/>
+                            <TextBlock Text="当前点信息" Style="{StaticResource FieldLabel}" Margin="0,8,0,2"/>
+                            <TextBlock Text="{Binding CurrentPointText}" Foreground="#E6EDF3" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding CurrentTargetText}" Foreground="#C9D1D9"
+                                       TextWrapping="Wrap" Margin="0,2,0,0"/>
+                            <TextBlock Text="{Binding CurrentMposText}" Foreground="#C9D1D9"
+                                       TextWrapping="Wrap" Margin="0,2,0,0"/>
+                            <TextBlock Text="{Binding CurrentRequestIdText}" Foreground="#C9D1D9"
+                                       TextWrapping="Wrap" Margin="0,2,0,0"/>
+                            <TextBlock Text="{Binding CurrentRecognitionText}" Foreground="#C9D1D9"
+                                       TextWrapping="Wrap" Margin="0,2,0,0"/>
+                            <TextBlock Text="{Binding CurrentResidualText}" Foreground="#C9D1D9"
+                                       TextWrapping="Wrap" Margin="0,2,0,0"/>
+                            <TextBlock Text="{Binding LiveMposText}" Foreground="#8B949E"
+                                       TextWrapping="Wrap" Margin="0,4,0,0"/>
 
-                        <TextBlock Text="九点采集表（运行前显示九个目标点，采集后填入实际 MPOS、图像圆心、RequestId 与残差）"
-                                   Foreground="#8B949E" Margin="0,14,0,4"/>
-                        <DataGrid ItemsSource="{Binding Points}" AutoGenerateColumns="False" IsReadOnly="True"
-                                  CanUserAddRows="False" CanUserSortColumns="False" HeadersVisibility="Column"
-                                  Height="210" Background="#252A31" Foreground="#E6EDF3"
+                            <TextBlock Text="图像链路状态" Style="{StaticResource FieldLabel}" Margin="0,8,0,2"/>
+                            <TextBlock Text="{Binding ImageLinkStatus}" Foreground="#C9D1D9" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <Grid Grid.Row="2" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2.2*" MinWidth="170"/>
+                        <ColumnDefinition Width="1*" MinWidth="150"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Grid Grid.Column="0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"
+                                   Text="九点采集表（运行前显示目标点，采集后填入实际 MPOS、圆心、RequestId 与残差）"/>
+                        <DataGrid Grid.Row="1" ItemsSource="{Binding Points}" AutoGenerateColumns="False"
+                                  IsReadOnly="True" CanUserAddRows="False" CanUserSortColumns="False"
+                                  HeadersVisibility="Column" MinHeight="100"
+                                  Background="#252A31" Foreground="#E6EDF3"
                                   RowBackground="#252A31" AlternatingRowBackground="#2E343C"
                                   BorderBrush="#3A424D" GridLinesVisibility="Horizontal"
                                   HorizontalGridLinesBrush="#3A424D" RowHeight="26"
                                   HorizontalScrollBarVisibility="Auto">
                             <DataGrid.ColumnHeaderStyle>
-                                <Style TargetType="DataGridColumnHeader">
-                                    <Setter Property="Background" Value="#1E2227"/>
-                                    <Setter Property="Foreground" Value="#C9D1D9"/>
-                                    <Setter Property="BorderBrush" Value="#3A424D"/>
-                                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
-                                    <Setter Property="Padding" Value="6,4"/>
-                                </Style>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource GridHeader}"/>
                             </DataGrid.ColumnHeaderStyle>
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="点号" Binding="{Binding Index}" Width="42"/>
@@ -182,163 +285,23 @@
                                 <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="120"/>
                             </DataGrid.Columns>
                         </DataGrid>
+                    </Grid>
 
-                        <TextBlock Text="拟合报告与当前标定状态" Foreground="#8B949E" Margin="0,14,0,4"/>
-                        <TextBlock Text="{Binding ReportText}" Foreground="#E6EDF3" FontSize="13" TextWrapping="Wrap"/>
-                    </StackPanel>
-                </ScrollViewer>
+                    <Grid Grid.Column="1" Margin="10,0,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"
+                                   Text="拟合报告与当前标定状态"/>
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <TextBlock Text="{Binding ReportText}" Foreground="#E6EDF3" FontSize="13"
+                                       TextWrapping="Wrap"/>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
             </Grid>
-        </TabItem>
-
-        <TabItem Header="单点验证">
-            <Grid Margin="0,12,0,0" DataContext="{Binding SinglePoint}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="420"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="最近一次请求拍照（识别结果）" Foreground="#C9D1D9" Margin="0,0,0,4"/>
-                    <Border BorderBrush="#30363D" BorderThickness="1" Background="#0D1117"
-                            HorizontalAlignment="Left" MinHeight="200" Width="400">
-                        <Image Source="{Binding CaptureImage}" Stretch="Uniform"/>
-                    </Border>
-                    <TextBlock Text="{Binding ResultText}" Foreground="#E6EDF3" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                </StackPanel>
-
-                <ScrollViewer Grid.Column="1" Margin="16,0,0,0"
-                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel>
-                        <TextBlock Foreground="#C9D1D9" TextWrapping="Wrap"
-                                   Text="流程：1) 点「开始标定」，Unity 在吸嘴挂载点生成并挂载标定工件，随 X/Y/Z 一起移动；2) 点「移动并记录 MPOS」，机器抬 Z、XY 走到标定位置，读取轴 MPOS 并记录；3) 点「放下工件并拍照」，Z 下降到放件高度，Unity 释放工件，吸嘴抬起并移出相机视野，再请求 Unity 拍照识别；4) 点「返回并吸起」，机器回到记录的轴坐标，放下吸嘴重新吸起工件并抬起。&#10;工件圆心机械坐标 = 轴 MPOS + 吸嘴偏移；像素圆心只接受与本次拍照 RequestId 相同的响应。" />
-                        <TextBlock Foreground="#F59E0B" TextWrapping="Wrap" Margin="0,8,0,0"
-                                   Text="注意：单点验证只用于核对坐标与识别结果，尚未构成九点标定，不会生成或覆盖九点变换矩阵，也不会改动 calibration.json 中已有的标定数据。仿真场景没有真空 IO 仿真，放件/吸起由 Unity 标定专用释放/挂载逻辑完成。" />
-
-                        <TextBlock Text="流程参数（默认值按当前 Unity 场景的皮带面/相机视野估算，可按现场修改）"
-                                   Foreground="#8B949E" Margin="0,14,0,4"/>
-                        <WrapPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="标定位置轴 X" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="68" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding TargetXText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="Y" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="68" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding TargetYText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="吸嘴偏移 X" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="64" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding OffsetXText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="偏移 Y" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="64" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding OffsetYText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="Z 放件高度" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="64" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding PlaceZText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="Z 抬升高度" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="64" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding LiftZText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="移出视野 X" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="64" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding ParkXText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="移出视野 Y" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="64" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding ParkYText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="速度(mm/s)" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="60" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding SpeedText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                <TextBlock Text="到位超时(s)" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                                <TextBox Width="52" Height="26" Margin="6,0,0,0"
-                                         Text="{Binding MoveTimeoutText, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
-                        </WrapPanel>
-                        <TextBlock Foreground="#8B949E" TextWrapping="Wrap" FontSize="12"
-                                   Text="偏移 0 表示标定件中心与吸嘴/轴坐标重合；Z 正方向向上，抬升高度须大于放件高度；请求超时固定 3 秒。" />
-
-                        <TextBlock Text="当前轴位置（MPOS）" Foreground="#8B949E" Margin="0,10,0,2"/>
-                        <TextBlock Text="{Binding MposText}" Foreground="#E6EDF3" FontSize="15"/>
-                        <TextBlock Text="{Binding LiveCenterText}" Foreground="#C9D1D9" Margin="0,2,0,0"/>
-
-                        <TextBlock Text="当前流程状态" Foreground="#8B949E" Margin="0,10,0,2"/>
-                        <TextBlock Text="{Binding FlowStateText}" Foreground="#E6EDF3" TextWrapping="Wrap" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding WorkpieceStateText}" Foreground="#C9D1D9" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                        <TextBlock Text="{Binding AxisStateText}" Foreground="#C9D1D9" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                        <TextBlock Text="{Binding CurrentPointText}" Foreground="#E6EDF3" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                        <TextBlock Text="{Binding RequestIdText}" Foreground="#C9D1D9" TextWrapping="Wrap" Margin="0,2,0,0"/>
-
-                        <WrapPanel Margin="0,10,0,0">
-                            <Button Content="开始标定" Height="34" MinWidth="100" Margin="0,0,10,6"
-                                    Command="{Binding StartCalibrationCommand}"/>
-                            <Button Content="移动并记录 MPOS" Height="34" MinWidth="140" Margin="0,0,10,6"
-                                    Command="{Binding MoveAndRecordCommand}"/>
-                            <Button Content="放下工件并拍照" Height="34" MinWidth="140" Margin="0,0,10,6"
-                                    Command="{Binding PlaceAndCaptureCommand}"/>
-                            <Button Content="返回并吸起" Height="34" MinWidth="110" Margin="0,0,10,6"
-                                    Command="{Binding ReturnAndPickCommand}"/>
-                            <Button Content="取消" Height="34" MinWidth="70" Margin="0,0,0,6"
-                                    Command="{Binding CancelOperationCommand}"/>
-                        </WrapPanel>
-
-                        <TextBlock Text="{Binding RecordText}" Foreground="#C9D1D9" TextWrapping="Wrap" Margin="0,8,0,0"/>
-
-                        <TextBlock Text="步骤/错误状态" Foreground="#8B949E" Margin="0,12,0,2"/>
-                        <TextBlock Text="{Binding RequestStatus}" Foreground="#E6EDF3" TextWrapping="Wrap"/>
-
-                        <TextBlock Text="图像链路状态" Foreground="#8B949E" Margin="0,12,0,2"/>
-                        <TextBlock Text="{Binding ImageLinkStatus}" Foreground="#C9D1D9" TextWrapping="Wrap"/>
-
-                        <TextBlock Text="采集记录（每行绑定该点轴 MPOS、偏移换算后的圆心机械坐标与同 RequestId 图像识别结果）"
-                                   Foreground="#8B949E" Margin="0,14,0,4"/>
-                        <DataGrid ItemsSource="{Binding Records}" AutoGenerateColumns="False" IsReadOnly="True"
-                                  CanUserAddRows="False" CanUserSortColumns="False" HeadersVisibility="Column"
-                                  Height="190" Background="#252A31" Foreground="#E6EDF3"
-                                  RowBackground="#252A31" AlternatingRowBackground="#2E343C"
-                                  BorderBrush="#3A424D" GridLinesVisibility="Horizontal"
-                                  HorizontalGridLinesBrush="#3A424D" RowHeight="26"
-                                  HorizontalScrollBarVisibility="Auto">
-                            <DataGrid.ColumnHeaderStyle>
-                                <Style TargetType="DataGridColumnHeader">
-                                    <Setter Property="Background" Value="#1E2227"/>
-                                    <Setter Property="Foreground" Value="#C9D1D9"/>
-                                    <Setter Property="BorderBrush" Value="#3A424D"/>
-                                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
-                                    <Setter Property="Padding" Value="6,4"/>
-                                </Style>
-                            </DataGrid.ColumnHeaderStyle>
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="序号" Binding="{Binding Index}" Width="42"/>
-                                <DataGridTextColumn Header="RequestId" Binding="{Binding RequestId}" Width="68"/>
-                                <DataGridTextColumn Header="圆心机械X(mm)" Binding="{Binding MachineX, StringFormat=F3}" Width="102"/>
-                                <DataGridTextColumn Header="圆心机械Y(mm)" Binding="{Binding MachineY, StringFormat=F3}" Width="102"/>
-                                <DataGridTextColumn Header="轴MPOS X" Binding="{Binding AxisX, StringFormat=F3}" Width="82"/>
-                                <DataGridTextColumn Header="轴MPOS Y" Binding="{Binding AxisY, StringFormat=F3}" Width="82"/>
-                                <DataGridTextColumn Header="圆心X(px)" Binding="{Binding PixelX, StringFormat=F1}" Width="78"/>
-                                <DataGridTextColumn Header="圆心Y(px)" Binding="{Binding PixelY, StringFormat=F1}" Width="78"/>
-                                <DataGridTextColumn Header="直径(px)" Binding="{Binding DiameterPx, StringFormat=F1}" Width="68"/>
-                                <DataGridTextColumn Header="圆度" Binding="{Binding Circularity, StringFormat=F3}" Width="58"/>
-                                <DataGridTextColumn Header="抓拍时间" Binding="{Binding CapturedAt, StringFormat=HH:mm:ss.fff}" Width="92"/>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </StackPanel>
-                </ScrollViewer>
-            </Grid>
-        </TabItem>
-
-    </TabControl>
+        </Border>
+    </Grid>
 </UserControl>

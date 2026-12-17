@@ -33,13 +33,13 @@ namespace MyWPFDemo.ViewModels
 
             if (_calibration.Transform == null)
             {
-                DemoText = "还没有标定矩阵，请先到「标定」页的「九点标定」页签跑一次标定";
+                DemoText = "还没有标定矩阵，请先到「标定」页完成九点标定";
                 return;
             }
 
             if (!MotionService.IsConnected)
             {
-                DemoText = "请先到「手动调试」页连接控制器";
+                DemoText = "请先到「实时监控」页连接控制器";
                 return;
             }
 

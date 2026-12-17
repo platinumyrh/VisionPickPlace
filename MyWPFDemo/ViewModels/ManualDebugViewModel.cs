@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -13,6 +14,10 @@ namespace MyWPFDemo.ViewModels
         {
             Interval = TimeSpan.FromMilliseconds(200)
         };
+
+        private readonly ControllerConnectionViewModel _connection;
+
+        private bool _isActive;
 
         public ObservableCollection<AxisMonitorRow> AxisRows { get; } = new(
             MotionService.Axes.Select(axis => new AxisMonitorRow { Axis = axis.Axis, Name = axis.Name }));
@@ -34,15 +39,6 @@ namespace MyWPFDemo.ViewModels
 
         public ObservableCollection<IoOutputPoint> OutputPoints { get; } = new(
             Enumerable.Range(0, IoCount).Select(i => new IoOutputPoint { Index = i, Name = $"OUT{i}" }));
-
-        [ObservableProperty]
-        private string _ip = "127.0.0.1";
-
-        [ObservableProperty]
-        private string _connectText = "未连接";
-
-        [ObservableProperty]
-        private bool _isConnected;
 
         [ObservableProperty]
         private int _selectedAxis;
@@ -274,21 +270,57 @@ namespace MyWPFDemo.ViewModels
         [ObservableProperty]
         private bool _isCircCounterClockwise = true;
 
-        // 连接上以后 IP 就不该再改了
-        public bool CanEditIp => !IsConnected;
+        // 连接状态由共享的 ControllerConnectionViewModel 维护，这里只读跟随
+        public bool IsConnected => _connection.IsConnected;
 
-        public ManualDebugViewModel() : base("手动调试")
+        public ManualDebugViewModel(ControllerConnectionViewModel connection) : base("手动调试")
         {
+            _connection = connection;
+            _connection.PropertyChanged += OnConnectionPropertyChanged;
+            // 急停入口已移至实时监控页；收到共享急停事件时同步复位传送带连续运行状态
+            _connection.EmergencyStopped += ResetConveyorRun;
             _timer.Tick += (_, _) => Refresh();
         }
 
-        partial void OnIsConnectedChanged(bool value)
+        private void OnConnectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            OnPropertyChanged(nameof(CanEditIp));
-            ConnectCommand.NotifyCanExecuteChanged();
-            DisconnectCommand.NotifyCanExecuteChanged();
+            if (e.PropertyName != nameof(ControllerConnectionViewModel.IsConnected)) return;
+
+            OnPropertyChanged(nameof(IsConnected));
+            NotifyOperationCommands();
+
+            if (_connection.IsConnected)
+            {
+                if (_isActive)
+                {
+                    Refresh();
+                    _timer.Start();
+                }
+                return;
+            }
+
+            _timer.Stop();
+            ClearAfterDisconnect();
+        }
+
+        private void ClearAfterDisconnect()
+        {
+            MoveText = "";
+            ActionText = "";
+            ParamText = "";
+            InterpText = "";
+            HomeText = "";
+            ReciprocateText = "";
+            SyncText = "";
+            ConveyorText = "";
+            _isJogging = false;
+            ResetConveyorRun();
+            ShowUnavailable("未连接");
+        }
+
+        private void NotifyOperationCommands()
+        {
             MoveCommand.NotifyCanExecuteChanged();
-            EmergencyStopCommand.NotifyCanExecuteChanged();
             PauseCommand.NotifyCanExecuteChanged();
             ResumeCommand.NotifyCanExecuteChanged();
             EnableAxisCommand.NotifyCanExecuteChanged();
@@ -360,52 +392,19 @@ namespace MyWPFDemo.ViewModels
             MoveValueLabel = "运动距离";
         }
 
-        // 页面加载时调：按当前连接状态恢复显示，并决定要不要开始刷新
+        // 页面加载时调：按共享连接状态恢复显示，并决定要不要开始刷新
         public void Start()
         {
-            IsConnected = MotionService.IsConnected;
-            ConnectText = IsConnected ? "已连接" : "未连接";
+            _isActive = true;
+            _connection.SyncFromService();
             Refresh();
-            if (IsConnected) _timer.Start();
+            if (_connection.IsConnected) _timer.Start();
         }
 
         public void Stop()
         {
+            _isActive = false;
             _timer.Stop();
-        }
-
-        [RelayCommand(CanExecute = nameof(CanConnect))]
-        private void Connect()
-        {
-            int error = MotionService.Connect(Ip.Trim());
-            IsConnected = MotionService.IsConnected;
-            ConnectText = IsConnected ? "已连接" : $"连接失败，错误码 {error}";
-            Refresh();
-            if (IsConnected) _timer.Start();
-        }
-
-        [RelayCommand(CanExecute = nameof(CanDisconnect))]
-        private void Disconnect()
-        {
-            _timer.Stop();
-
-            // 断开前停止所有轴，避免连续运动在控制器端继续运行。
-            MotionService.StopAxes(MotionService.Axes.Select(axis => axis.Axis).ToArray());
-
-            int error = MotionService.Disconnect();
-            IsConnected = MotionService.IsConnected;
-            ConnectText = $"已断开（返回值 {error}）";
-            MoveText = "";
-            ActionText = "";
-            ParamText = "";
-            InterpText = "";
-            HomeText = "";
-            ReciprocateText = "";
-            SyncText = "";
-            ConveyorText = "";
-            _isJogging = false;
-            ResetConveyorRun();
-            ShowUnavailable("未连接");
         }
 
         // 单轴定位：单选决定发绝对还是相对指令，速度写所选轴的 SPEED
@@ -545,17 +544,6 @@ namespace MyWPFDemo.ViewModels
             return int.TryParse(text, out axis) && axis >= 0 && axis < MotionService.Axes.Count;
         }
 
-        // 急停对所有轴生效，所以不跟所选轴走
-        [RelayCommand(CanExecute = nameof(CanOperate))]
-        private void EmergencyStop()
-        {
-            int error = MotionService.RapidStop();
-            ResetConveyorRun();
-            ActionText = error == 0
-                ? "已下发急停：取消当前运动和缓冲运动。等表格显示「停止」再下发移动；若此前点过暂停，需再点一次急停才能解除暂停状态"
-                : $"急停失败，错误码 {error}";
-        }
-
         [RelayCommand(CanExecute = nameof(CanOperate))]
         private void Pause()
         {
@@ -591,7 +579,7 @@ namespace MyWPFDemo.ViewModels
         // 点动要按住才动、松开就停，一对命令表达不了按下和松开，所以由页面事件直接调
         public void JogStart(int direction)
         {
-            if (!MotionService.IsConnected) return;
+            if (!_connection.IsConnected) return;
 
             // 轴 3 被点动接管后，连续运行就不成立了，开关状态跟着复位
             if (SelectedAxis == MotionService.AxisConveyor && _isConveyorRunning) ResetConveyorRun();
@@ -621,7 +609,7 @@ namespace MyWPFDemo.ViewModels
             if (!_isJogging) return;
             _isJogging = false;
 
-            if (!MotionService.IsConnected) return;
+            if (!_connection.IsConnected) return;
 
             int error = MotionService.StopAxis(SelectedAxis);
             MoveText = error == 0 ? $"轴 {SelectedAxis} 点动已停止" : $"停止点动失败，错误码 {error}";
@@ -1180,16 +1168,16 @@ namespace MyWPFDemo.ViewModels
             return true;
         }
 
-        private bool CanConnect() => !MotionService.IsConnected;
-        private bool CanDisconnect() => MotionService.IsConnected;
-        private bool CanOperate() => MotionService.IsConnected;
-        private bool CanSetOutput(int index) => MotionService.IsConnected;
+        private bool CanOperate() => _connection.IsConnected;
+        private bool CanSetOutput(int index) => _connection.IsConnected;
 
         private void ShowUnavailable(string state)
         {
             foreach (var row in AxisRows)
             {
                 row.Position = "—";
+                row.Mpos = "—";
+                row.Unit = "—";
                 row.State = state;
                 row.Status = "—";
                 row.StatusText = "—";
@@ -1274,10 +1262,18 @@ namespace MyWPFDemo.ViewModels
 
         private void Refresh()
         {
-            if (!MotionService.IsConnected)
+            if (!_connection.IsConnected)
             {
                 _timer.Stop();
                 ShowUnavailable("未连接");
+                return;
+            }
+
+            if (!MotionService.IsConnected)
+            {
+                _timer.Stop();
+                _connection.DisconnectAfterReadError("控制器连接已断开，请重新连接");
+                ShowUnavailable("读取失败");
                 return;
             }
 
@@ -1287,10 +1283,9 @@ namespace MyWPFDemo.ViewModels
                 if (error != 0)
                 {
                     _timer.Stop();
-                    MotionService.Disconnect();
-                    IsConnected = false;
+                    _connection.DisconnectAfterReadError(
+                        $"{row.Name} 轴读取失败，错误码 {error}；连接已关闭，请重新连接");
                     ShowUnavailable("读取失败");
-                    ConnectText = $"{row.Name} 轴读取失败，错误码 {error}；连接已关闭，请重新连接";
                     return;
                 }
 

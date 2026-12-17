@@ -72,6 +72,15 @@ namespace MyWPFDemo.Service
             lock (_gate) return zmcaux.ZAux_Direct_GetMpos(_handle, axis, ref pos);
         }
 
+        // 脉冲当量 UNITS：每单位对应的脉冲数，界面按轴显示单位换算口径
+        public static int GetUnits(int axis, out float units)
+        {
+            units = 0;
+            if (_handle == IntPtr.Zero) return -1;
+
+            lock (_gate) return zmcaux.ZAux_Direct_GetUnits(_handle, axis, ref units);
+        }
+
         // 三轴反馈位置和传送带反馈速度一次读齐，任一项读失败就返回 false，由调用方决定这一帧发不发
         public static bool TryReadAxes(out float x, out float y, out float z, out float beltSpeed)
         {

@@ -42,6 +42,7 @@ namespace MyWPFDemo.ViewModels
         private string _priorReport = "";
         private double _recordedAxisX;
         private double _recordedAxisY;
+        private bool _suppressSettingsSave;
 
         public string CalibrationBoundsText =>
             $"固定标定边界：X {BoundaryXMin:0.###} ~ {BoundaryXMax:0.###} mm，Y {BoundaryYMin:0.###} ~ {BoundaryYMax:0.###} mm";
@@ -129,6 +130,7 @@ namespace MyWPFDemo.ViewModels
             _calibration = calibration;
             _unityHost = unityHost;
 
+            LoadSettings();
             ResetPointRows("待采集");
             ReportText = DescribeExistingCalibration();
             _timer.Tick += (_, _) => RefreshLiveMpos();
@@ -150,6 +152,66 @@ namespace MyWPFDemo.ViewModels
         {
             _timer.Stop();
         }
+
+        private void LoadSettings()
+        {
+            NinePointParams saved = NinePointSettingsStore.Load();
+            _suppressSettingsSave = true;
+            try
+            {
+                OffsetXText = saved.OffsetX.ToString(CultureInfo.InvariantCulture);
+                OffsetYText = saved.OffsetY.ToString(CultureInfo.InvariantCulture);
+                PlaceZText = saved.PlaceZ.ToString(CultureInfo.InvariantCulture);
+                LiftZText = saved.LiftZ.ToString(CultureInfo.InvariantCulture);
+                ParkXText = saved.ParkX.ToString(CultureInfo.InvariantCulture);
+                ParkYText = saved.ParkY.ToString(CultureInfo.InvariantCulture);
+                SpeedText = saved.Speed.ToString(CultureInfo.InvariantCulture);
+                MoveTimeoutText = saved.MoveTimeoutSeconds.ToString(CultureInfo.InvariantCulture);
+                MaxResidualText = saved.MaxResidualMm.ToString(CultureInfo.InvariantCulture);
+            }
+            finally
+            {
+                _suppressSettingsSave = false;
+            }
+        }
+
+        private void SaveParametersIfValid()
+        {
+            if (_suppressSettingsSave) return;
+            if (!TryReadSettings(out NinePointSettings settings, out _)) return;
+
+            try
+            {
+                NinePointSettingsStore.Save(ToParams(settings));
+            }
+            catch (Exception)
+            {
+                // 输入框编辑过程中写文件失败不打断操作，启动时会再次保存并给出明确错误
+            }
+        }
+
+        partial void OnOffsetXTextChanged(string value) => SaveParametersIfValid();
+        partial void OnOffsetYTextChanged(string value) => SaveParametersIfValid();
+        partial void OnPlaceZTextChanged(string value) => SaveParametersIfValid();
+        partial void OnLiftZTextChanged(string value) => SaveParametersIfValid();
+        partial void OnParkXTextChanged(string value) => SaveParametersIfValid();
+        partial void OnParkYTextChanged(string value) => SaveParametersIfValid();
+        partial void OnSpeedTextChanged(string value) => SaveParametersIfValid();
+        partial void OnMoveTimeoutTextChanged(string value) => SaveParametersIfValid();
+        partial void OnMaxResidualTextChanged(string value) => SaveParametersIfValid();
+
+        private static NinePointParams ToParams(NinePointSettings settings) => new()
+        {
+            OffsetX = settings.OffsetX,
+            OffsetY = settings.OffsetY,
+            PlaceZ = settings.PlaceZ,
+            LiftZ = settings.LiftZ,
+            ParkX = settings.ParkX,
+            ParkY = settings.ParkY,
+            Speed = settings.Speed,
+            MoveTimeoutSeconds = settings.MoveTimeoutSeconds,
+            MaxResidualMm = settings.MaxResidualMm
+        };
 
         partial void OnIsRunningChanged(bool value)
         {
@@ -295,6 +357,16 @@ namespace MyWPFDemo.ViewModels
                 StatusText = "参数错误，未启动九点标定";
                 return;
             }
+            try
+            {
+                NinePointSettingsStore.Save(ToParams(settings));
+            }
+            catch (Exception saveError)
+            {
+                ErrorText = $"保存九点标定参数失败：{saveError.Message}";
+                StatusText = "参数保存失败，未启动九点标定";
+                return;
+            }
             if (!ValidatePlan(out string planError))
             {
                 ErrorText = planError;
@@ -303,7 +375,7 @@ namespace MyWPFDemo.ViewModels
             }
             if (!MotionService.IsConnected)
             {
-                ErrorText = "控制器未连接，请先到「手动调试」页连接控制器";
+                ErrorText = "控制器未连接，请先到「实时监控」页连接控制器";
                 StatusText = "控制器未连接，未启动";
                 return;
             }
