@@ -44,22 +44,36 @@ namespace UnityBridge
         public string Error { get; init; } = "";
     }
 
+    public sealed class ProductionActionResult
+    {
+        public bool Success { get; init; }
+        public uint RequestId { get; init; }
+        public bool AckReceived { get; init; }
+        public string Error { get; init; } = "";
+    }
+
     // TCP 9001 服务端，双向协议 v2：
     // 上位机 → Unity 请求（16 字节，小端）：
-    //   0 magic "CREQ" | 4 uint16 version(2) | 6 uint16 type(1=请求拍照, 2=开始标定, 3=释放标定工件, 4=吸起标定工件)
-    //   8 uint32 requestId | 12 uint32 保留(0)
+    //   0 magic "CREQ" | 4 uint16 version(2) | 6 uint16 type(1=请求拍照, 2=开始标定, 3=释放标定工件, 4=吸起标定工件,
+    //       5=生产吸取普通工件, 6=生产释放普通工件, 7=标记下一件 NG)
+    //   8 uint32 requestId | 12 uint32 flags（旧请求为 0；type=5 的 bit0 强制真空吸取失败）
     //   type=1 只抓拍不生成工件；type=2 在吸嘴挂载点生成标定工件不抓拍；
-    //   type=3 释放标定工件到传送带；type=4 把已放置的标定工件重新挂回吸嘴
+    //   type=3 释放标定工件到传送带；type=4 把已放置的标定工件重新挂回吸嘴；
+    //   type=5 吸取普通传送带工件并检查真空；type=6 释放吸嘴上的普通工件；type=7 标记下一件 NG
     // Unity → 上位机 图像帧（40 字节头 + Mono8 payload）：
     //   0 magic "GIMG" | 4 uint16 version(2) | 6 uint16 type(1=飞拍上传, 2=拍照响应) | 8 uint16 format(1=Mono8)
     //   10 uint16 保留 | 12 uint32 width | 16 uint32 height | 20 int64 抓拍时刻 UTC ticks
     //   28 float32 皮带速度 mm/s | 32 uint32 requestId（飞拍为 0） | 36 uint32 payloadLength（=width*height）
     // Unity → 上位机 应答帧（16 字节，与图像帧共用连接，靠 magic 区分）：
-    //   0 magic "CREP" | 4 uint16 version(2) | 6 uint16 stage(1=请求收到,2=工件生成结果,3=拍照完成,4=图像发送结果,5=放置结果,6=吸起结果)
+    //   0 magic "CREP" | 4 uint16 version(2) | 6 uint16 stage(1=请求收到,2=工件生成结果,3=拍照完成,4=图像发送结果,5=放置结果,6=吸起结果,
+    //       7=生产吸取结果,8=生产释放结果,9=下一件 NG 标记结果)
     //   8 uint32 requestId | 12 uint16 result(0=成功,1=失败) | 14 uint16 detail
     //   stage=2 detail: 成功 1=新建工件, 2=复用已有工件；失败 1=配置错误, 2=实例化失败, 3=未挂到吸嘴, 4=重复 RequestId 且工件已放置
     //   stage=4 detail: 1=已发送, 2=入队失败, 3=发送异常
     //   stage=5/6 detail: 成功 1=已完成；失败 1=无标定工件, 2=状态不符, 3=内部错误, 4=重复 RequestId
+    //   stage=7 detail: 成功 1=已吸起；失败 1=附近无工件, 2=状态不符, 3=配置错误, 4=真空吸取检查失败, 5=超出抓取容差
+    //   stage=8 detail: 成功 1=已释放；失败 1=吸嘴上无工件, 2=状态不符, 3=配置/内部错误
+    //   stage=9 detail: 成功 1=已标记；失败 1=配置错误
     public sealed class ImageServer
     {
         private const int HeaderSize = 40;
@@ -72,12 +86,19 @@ namespace UnityBridge
         private const ushort MessageTypeStartCalibration = 2;
         private const ushort MessageTypeReleaseCalibration = 3;
         private const ushort MessageTypePickCalibration = 4;
+        private const ushort MessageTypePickProduction = 5;
+        private const ushort MessageTypeReleaseProduction = 6;
+        private const ushort MessageTypeMarkNextNg = 7;
+        private const uint RequestFlagForceVacuumFailure = 1u;
         private const ushort AckStageRequestReceived = 1;
         private const ushort AckStageWorkpiece = 2;
         private const ushort AckStageCapture = 3;
         private const ushort AckStageImage = 4;
         private const ushort AckStageRelease = 5;
         private const ushort AckStagePick = 6;
+        private const ushort AckStageProductionPick = 7;
+        private const ushort AckStageProductionRelease = 8;
+        private const ushort AckStageMarkNg = 9;
         private const ushort Mono8Format = 1;
 
         // 头里的长度是对方给的，分配前先挡住离谱的值，免得一个坏头就把内存吃光
@@ -88,6 +109,7 @@ namespace UnityBridge
         private readonly Dictionary<uint, TaskCompletionSource<CaptureRequestResult>> _pending = new();
         private readonly Dictionary<uint, TaskCompletionSource<StartCalibrationResult>> _pendingCalibration = new();
         private readonly Dictionary<uint, PendingCalibrationAction> _pendingCalibrationActions = new();
+        private readonly Dictionary<uint, PendingProductionAction> _pendingProductionActions = new();
         private readonly SemaphoreSlim _writeGate = new(1, 1);
 
         private sealed class PendingCalibrationAction
@@ -95,6 +117,13 @@ namespace UnityBridge
             public ushort ExpectedStage { get; init; }
             public string ActionLabel { get; init; } = "";
             public TaskCompletionSource<CalibrationActionResult> Completion { get; init; } = null!;
+        }
+
+        private sealed class PendingProductionAction
+        {
+            public ushort ExpectedStage { get; init; }
+            public string ActionLabel { get; init; } = "";
+            public TaskCompletionSource<ProductionActionResult> Completion { get; init; } = null!;
         }
 
         private NetworkStream? _stream;
@@ -272,6 +301,84 @@ namespace UnityBridge
                 "等待 Unity 吸起标定工件超时", timeout, cancellationToken);
         }
 
+        // 发一次生产吸取请求（type=5，flags bit0 可强制模拟真空失败），等 Unity 的吸取结果（CREP stage=7）
+        public Task<ProductionActionResult> PickProductionWorkpieceAsync(
+            TimeSpan timeout, bool forceVacuumFailure, CancellationToken cancellationToken)
+        {
+            return RunProductionActionAsync(
+                MessageTypePickProduction,
+                forceVacuumFailure ? RequestFlagForceVacuumFailure : 0u,
+                AckStageProductionPick, "生产吸取工件", "等待 Unity 生产吸取工件超时",
+                timeout, cancellationToken);
+        }
+
+        // 发一次生产释放请求（type=6），等 Unity 的释放结果（CREP stage=8）
+        public Task<ProductionActionResult> ReleaseProductionWorkpieceAsync(TimeSpan timeout, CancellationToken cancellationToken)
+        {
+            return RunProductionActionAsync(
+                MessageTypeReleaseProduction, 0u, AckStageProductionRelease,
+                "生产释放工件", "等待 Unity 生产释放工件超时", timeout, cancellationToken);
+        }
+
+        // 发一次标记下一件 NG 请求（type=7），等 Unity 标记结果（CREP stage=9）
+        public Task<ProductionActionResult> SetNextProductionNgAsync(TimeSpan timeout, CancellationToken cancellationToken)
+        {
+            return RunProductionActionAsync(
+                MessageTypeMarkNextNg, 0u, AckStageMarkNg,
+                "标记下一件 NG", "等待 Unity 标记下一件 NG 超时", timeout, cancellationToken);
+        }
+
+        private async Task<ProductionActionResult> RunProductionActionAsync(
+            ushort messageType, uint flags, ushort expectedStage, string actionLabel, string timeoutPrefix,
+            TimeSpan timeout, CancellationToken cancellationToken)
+        {
+            uint requestId;
+            TaskCompletionSource<ProductionActionResult> pending;
+            lock (_gate)
+            {
+                if (_stream == null)
+                {
+                    return new ProductionActionResult
+                    {
+                        Error = "Unity 图像链路未连接（请先在实时监控页开启 Unity 仿真，并确认 Unity 图像端已连接）"
+                    };
+                }
+
+                requestId = (uint)Interlocked.Increment(ref _nextRequestId);
+                pending = new TaskCompletionSource<ProductionActionResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+                _pendingProductionActions[requestId] = new PendingProductionAction
+                {
+                    ExpectedStage = expectedStage,
+                    ActionLabel = actionLabel,
+                    Completion = pending
+                };
+            }
+
+            string? sendError = await SendRequestAsync(messageType, requestId, cancellationToken, flags);
+            if (sendError != null)
+            {
+                RemoveProductionAction(requestId);
+                return new ProductionActionResult { RequestId = requestId, Error = sendError };
+            }
+
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(timeout);
+            try
+            {
+                return await pending.Task.WaitAsync(timeoutCts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                if (pending.Task.IsCompletedSuccessfully) return pending.Task.Result;
+
+                RemoveProductionAction(requestId);
+                string error = cancellationToken.IsCancellationRequested
+                    ? $"已取消{actionLabel}（RequestId={requestId}）"
+                    : $"{timeoutPrefix}（{timeout.TotalSeconds:0.#} 秒，RequestId={requestId}）";
+                return new ProductionActionResult { RequestId = requestId, Error = error };
+            }
+        }
+
         private async Task<CalibrationActionResult> RunCalibrationActionAsync(
             ushort messageType, ushort expectedStage, string actionLabel, string timeoutPrefix,
             TimeSpan timeout, CancellationToken cancellationToken)
@@ -323,7 +430,8 @@ namespace UnityBridge
             }
         }
 
-        private async Task<string?> SendRequestAsync(ushort messageType, uint requestId, CancellationToken cancellationToken)
+        private async Task<string?> SendRequestAsync(
+            ushort messageType, uint requestId, CancellationToken cancellationToken, uint flags = 0)
         {
             try
             {
@@ -344,7 +452,7 @@ namespace UnityBridge
                     stream = _stream;
                 }
 
-                byte[] request = BuildRequest(requestId, messageType);
+                byte[] request = BuildRequest(requestId, messageType, flags);
                 await stream.WriteAsync(request, cancellationToken);
                 return null;
             }
@@ -579,6 +687,45 @@ namespace UnityBridge
                     }
                     break;
 
+                case AckStageProductionPick:
+                case AckStageProductionRelease:
+                case AckStageMarkNg:
+                    {
+                        bool isPick = stage == AckStageProductionPick;
+                        bool isRelease = stage == AckStageProductionRelease;
+                        string label = isPick ? "生产吸取工件" : isRelease ? "生产释放工件" : "标记下一件 NG";
+                        if (ok)
+                        {
+                            var completed = CompleteProductionAction(requestId, stage, new ProductionActionResult
+                            {
+                                Success = true,
+                                RequestId = requestId,
+                                AckReceived = true
+                            });
+                            if (completed)
+                                Report($"{label}请求 {requestId} 完成");
+                            else
+                                Report($"收到未知、阶段不符或已过期的{label}请求 {requestId} 的结果，已忽略");
+                        }
+                        else
+                        {
+                            string reason = DescribeProductionFailureDetail(stage, detail);
+                            string error = $"Unity {label}失败（RequestId={requestId}，{reason}）";
+                            var completed = CompleteProductionAction(requestId, stage, new ProductionActionResult
+                            {
+                                Success = false,
+                                RequestId = requestId,
+                                AckReceived = true,
+                                Error = error
+                            });
+                            if (completed)
+                                Report($"{label}请求 {requestId} 失败：{error}");
+                            else
+                                Report($"收到未知、阶段不符或已过期的{label}请求 {requestId} 的失败结果，已忽略");
+                        }
+                    }
+                    break;
+
                 case AckStageCapture:
                     if (!ok)
                         FailCapturePending(requestId, $"Unity 拍照失败（RequestId={requestId}，请查看 Unity 面板）");
@@ -625,7 +772,38 @@ namespace UnityBridge
             };
         }
 
-        private static byte[] BuildRequest(uint requestId, ushort messageType)
+        private static string DescribeProductionFailureDetail(ushort stage, ushort detail)
+        {
+            if (stage == AckStageProductionPick)
+            {
+                return detail switch
+                {
+                    1 => "抓取点附近没有传送带上的普通工件",
+                    2 => "状态不符（吸嘴已持有工件或重复请求）",
+                    3 => "吸嘴挂载点/配置错误或内部异常",
+                    4 => "真空吸取检查失败（仿真真空未建立，工件仍在传送带）",
+                    5 => "最近工件超出抓取容差",
+                    _ => $"未知错误（detail={detail}）"
+                };
+            }
+            if (stage == AckStageProductionRelease)
+            {
+                return detail switch
+                {
+                    1 => "吸嘴上没有可释放的工件",
+                    2 => "工件未挂在吸嘴上（状态不符）",
+                    3 => "吸嘴挂载点/内部错误",
+                    _ => $"未知错误（detail={detail}）"
+                };
+            }
+            return detail switch
+            {
+                1 => "配置错误（传送带/触发线/工件预制体缺失）",
+                _ => $"未知错误（detail={detail}）"
+            };
+        }
+
+        private static byte[] BuildRequest(uint requestId, ushort messageType, uint flags = 0)
         {
             var request = new byte[RequestHeaderSize];
             request[0] = (byte)'C';
@@ -635,6 +813,7 @@ namespace UnityBridge
             BinaryPrimitives.WriteUInt16LittleEndian(request.AsSpan(4), ProtocolVersion);
             BinaryPrimitives.WriteUInt16LittleEndian(request.AsSpan(6), messageType);
             BinaryPrimitives.WriteUInt32LittleEndian(request.AsSpan(8), requestId);
+            BinaryPrimitives.WriteUInt32LittleEndian(request.AsSpan(12), flags);
             return request;
         }
 
@@ -677,6 +856,21 @@ namespace UnityBridge
             return true;
         }
 
+        private bool CompleteProductionAction(uint requestId, ushort stage, ProductionActionResult result)
+        {
+            TaskCompletionSource<ProductionActionResult>? pending;
+            lock (_gate)
+            {
+                if (!_pendingProductionActions.TryGetValue(requestId, out var action)) return false;
+                if (action.ExpectedStage != stage) return false;
+                _pendingProductionActions.Remove(requestId);
+                pending = action.Completion;
+            }
+
+            pending.TrySetResult(result);
+            return true;
+        }
+
         private bool FailCapturePending(uint requestId, string error)
         {
             TaskCompletionSource<CaptureRequestResult>? pending;
@@ -704,11 +898,17 @@ namespace UnityBridge
             lock (_gate) _pendingCalibrationActions.Remove(requestId);
         }
 
+        private void RemoveProductionAction(uint requestId)
+        {
+            lock (_gate) _pendingProductionActions.Remove(requestId);
+        }
+
         private void FailPending(string reason)
         {
             List<KeyValuePair<uint, TaskCompletionSource<CaptureRequestResult>>> failedCapture;
             List<KeyValuePair<uint, TaskCompletionSource<StartCalibrationResult>>> failedCalibration;
             List<KeyValuePair<uint, PendingCalibrationAction>> failedActions;
+            List<KeyValuePair<uint, PendingProductionAction>> failedProductionActions;
             lock (_gate)
             {
                 failedCapture = _pending.ToList();
@@ -717,6 +917,8 @@ namespace UnityBridge
                 _pendingCalibration.Clear();
                 failedActions = _pendingCalibrationActions.ToList();
                 _pendingCalibrationActions.Clear();
+                failedProductionActions = _pendingProductionActions.ToList();
+                _pendingProductionActions.Clear();
             }
 
             foreach (var pair in failedCapture)
@@ -740,6 +942,15 @@ namespace UnityBridge
             foreach (var pair in failedActions)
             {
                 pair.Value.Completion.TrySetResult(new CalibrationActionResult
+                {
+                    RequestId = pair.Key,
+                    Error = $"{reason}，{pair.Value.ActionLabel}未完成（RequestId={pair.Key}）"
+                });
+            }
+
+            foreach (var pair in failedProductionActions)
+            {
+                pair.Value.Completion.TrySetResult(new ProductionActionResult
                 {
                     RequestId = pair.Key,
                     Error = $"{reason}，{pair.Value.ActionLabel}未完成（RequestId={pair.Key}）"

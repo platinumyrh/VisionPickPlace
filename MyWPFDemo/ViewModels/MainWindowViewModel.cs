@@ -32,7 +32,7 @@ namespace MyWPFDemo.ViewModels
                 new NavItem { Title = "配方管理", ViewModel = new RecipeViewModel() },
                 new NavItem { Title = "手动调试", ViewModel = new ManualDebugViewModel() },
                 new NavItem { Title = "报警记录", ViewModel = new AlarmViewModel() },
-                new NavItem { Title = "生产记录", ViewModel = new ProductionViewModel() },
+                new NavItem { Title = "生产记录", ViewModel = new ProductionViewModel(calibration, unityHost) },
                 new NavItem { Title = "系统日志", ViewModel = new LogViewModel() },
                 new NavItem { Title = "用户权限", ViewModel = new UserAuthViewModel() }
             };

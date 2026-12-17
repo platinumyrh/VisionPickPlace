@@ -14,6 +14,8 @@ namespace MyWPFDemo.Service
 
         public bool IsRunning => _token != null;
 
+        public bool IsImageConnected => _imageServer?.IsConnected ?? false;
+
         public event Action<bool>? RunningChanged;
         public event Action<string>? UnityStatusChanged;
         public event Action<string>? PositionStatusChanged;
@@ -110,6 +112,49 @@ namespace MyWPFDemo.Service
             }
 
             return await server.PickCalibrationWorkpieceAsync(timeout, cancellationToken);
+        }
+
+        public async Task<ProductionActionResult> PickProductionWorkpieceAsync(
+            TimeSpan timeout, bool forceVacuumFailure, CancellationToken cancellationToken)
+        {
+            var server = _imageServer;
+            if (server == null)
+            {
+                return new ProductionActionResult
+                {
+                    Error = "Unity 图像链路未开启（请先在实时监控页开启 Unity 仿真）"
+                };
+            }
+
+            return await server.PickProductionWorkpieceAsync(timeout, forceVacuumFailure, cancellationToken);
+        }
+
+        public async Task<ProductionActionResult> ReleaseProductionWorkpieceAsync(TimeSpan timeout, CancellationToken cancellationToken)
+        {
+            var server = _imageServer;
+            if (server == null)
+            {
+                return new ProductionActionResult
+                {
+                    Error = "Unity 图像链路未开启（请先在实时监控页开启 Unity 仿真）"
+                };
+            }
+
+            return await server.ReleaseProductionWorkpieceAsync(timeout, cancellationToken);
+        }
+
+        public async Task<ProductionActionResult> SetNextProductionNgAsync(TimeSpan timeout, CancellationToken cancellationToken)
+        {
+            var server = _imageServer;
+            if (server == null)
+            {
+                return new ProductionActionResult
+                {
+                    Error = "Unity 图像链路未开启（请先在实时监控页开启 Unity 仿真）"
+                };
+            }
+
+            return await server.SetNextProductionNgAsync(timeout, cancellationToken);
         }
 
         private async Task RunAsync(PositionServer positionServer, ImageServer imageServer, CancellationTokenSource token)

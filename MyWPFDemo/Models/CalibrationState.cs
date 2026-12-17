@@ -18,5 +18,8 @@ namespace MyWPFDemo.Models
 
         // 还没标过就是 null，页面据此提示先标定
         public double? MmPerPx { get; set; }
+
+        // 旧文件缺少 Pallet 字段时用已确认的默认料盘参数补齐；显式 null 或字段残缺由 PalletService 报错
+        public PalletConfig? Pallet { get; set; } = PalletConfig.CreateDefault();
     }
 }

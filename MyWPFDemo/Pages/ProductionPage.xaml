@@ -1,5 +1,264 @@
 <UserControl x:Class="MyWPFDemo.Pages.ProductionPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid/>
+    <UserControl.Resources>
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="Background" Value="#252A31"/>
+            <Setter Property="BorderBrush" Value="#3A424D"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="10"/>
+            <Setter Property="Margin" Value="4"/>
+        </Style>
+        <Style x:Key="PanelTitle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#8B949E"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#C9D1D9"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+        </Style>
+        <Style x:Key="Field" TargetType="TextBox">
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,12,6"/>
+        </Style>
+        <Style x:Key="PalletCell" TargetType="Border">
+            <Setter Property="Background" Value="#1E2227"/>
+            <Setter Property="BorderBrush" Value="#3A424D"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="Margin" Value="3"/>
+            <Setter Property="Width" Value="96"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsOccupied}" Value="True">
+                    <Setter Property="Background" Value="#14532D"/>
+                    <Setter Property="BorderBrush" Value="#22C55E"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="6">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="210"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="430"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource Panel}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <TextBlock Text="当前抓拍（识别标注）" Style="{StaticResource PanelTitle}"/>
+                    <Border BorderBrush="#30363D" BorderThickness="1" Background="#0D1117"
+                            HorizontalAlignment="Left" MinHeight="180" Width="392">
+                        <Image Source="{Binding CaptureImage}" Stretch="Uniform"/>
+                    </Border>
+                    <TextBlock Text="{Binding RecognitionText}" Foreground="#E6EDF3"
+                               TextWrapping="Wrap" Margin="0,10,0,0"/>
+                    <TextBlock Text="{Binding CoordinateText}" Foreground="#C9D1D9"
+                               TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    <TextBlock Text="{Binding RequestIdText}" Foreground="#C9D1D9"
+                               TextWrapping="Wrap" Margin="0,6,0,0"/>
+
+                    <TextBlock Text="运动与工步状态" Style="{StaticResource PanelTitle}" Margin="0,14,0,4"/>
+                    <TextBlock Text="{Binding LiveMposText}" Foreground="#C9D1D9" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding ImageLinkStatus}" Foreground="#8B949E" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <TextBlock Text="{Binding StepText}" Foreground="#E6EDF3" FontWeight="SemiBold"
+                               TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    <TextBlock Text="{Binding DetailText}" Foreground="#C9D1D9" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <TextBlock Text="{Binding ErrorText}" Foreground="#F87171" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Panel}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <TextBlock Text="自动分拣闭环（单件调试 / 连续分拣，RTSys 虚拟轴 + Unity 仿真）"
+                               Foreground="#E6EDF3" FontSize="14" FontWeight="SemiBold"/>
+                    <TextBlock Foreground="#C9D1D9" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Text="流程：Z 抬升 → 传送带送料至 Unity 飞拍触发 → 立即停带 → 带 RequestId 拍照并识别最大轮廓圆 → 判定 OK/NG（直径 mm 与圆度）→ NG 记录并用传送带放行不抓取、不占格；OK 用九点矩阵换算圆心机械坐标并应用吸嘴偏移 → XY 到抓取点上方、Z 下降、请求 Unity 开启真空并检查吸取结果 → Z 抬升、XY 到料盘格上方、Z 下降并释放 → Z 抬升 → 更新料盘占用、计数与生产记录。"/>
+                    <TextBlock Foreground="#F59E0B" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Text="坐标约定与九点标定一致：圆心机械坐标 = 轴 MPOS + 吸嘴偏移，运动轴目标 = 圆心坐标 − 吸嘴偏移；到位后读取 MPOS 校验偏差。任一故障/取消都会停止 X/Y/Z 与传送带，不增加成功放料计数。仅用于 RTSys/Unity 仿真验证。"/>
+
+                    <TextBlock Text="流程参数（默认值按当前场景估算）" Style="{StaticResource PanelTitle}" Margin="0,14,0,4"/>
+                    <WrapPanel IsEnabled="{Binding CanEditParameters}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="吸嘴偏移X" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="58" Text="{Binding OffsetXText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="偏移Y" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="58" Text="{Binding OffsetYText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Z抓取" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="58" Text="{Binding PickZText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Z放料" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="58" Text="{Binding PlaceZText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Z抬升" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="58" Text="{Binding LiftZText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="轴速度" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="54" Text="{Binding SpeedText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="到位超时(s)" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="50" Text="{Binding MoveTimeoutText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="到位偏差(mm)" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="50" Text="{Binding PositionToleranceText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="传送带速度" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="54" Text="{Binding ConveyorSpeedText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="触发超时(s)" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="50" Text="{Binding TriggerTimeoutText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="NG放行距离" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="54" Text="{Binding ClearDistanceText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="标准直径(mm)" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="54" Text="{Binding StandardDiameterText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="直径公差(mm)" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="50" Text="{Binding DiameterToleranceText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="最小圆度" Style="{StaticResource Label}"/>
+                            <TextBox Style="{StaticResource Field}" Width="50" Text="{Binding MinCircularityText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Foreground="#8B949E" TextWrapping="Wrap" FontSize="12"
+                               Text="拍照/吸取/释放请求超时固定 3 秒；Z 正方向向上，抬升高度须大于抓取和放料高度。直径 mm = 像素直径 × MmPerPx（来自 calibration.json）。"/>
+                    <TextBlock Foreground="#8B949E" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0"
+                               Text="连续分拣逐件调用同一单件闭环；「停止连续分拣」在当前工件完成后生效，「取消」为立即停轴。连续模式要求 NG 放行距离不超过 550 mm（Unity 工件间距默认 600 mm，避免下一件越过飞拍线漏触发）；一次性 NG/真空失败标记只作用于本次连续的第 1 件。"/>
+
+                    <WrapPanel Margin="0,10,0,0" IsEnabled="{Binding CanEditParameters}">
+                        <CheckBox Content="下一件强制 NG（一次性）" IsChecked="{Binding ForceNextNg}"
+                                  Foreground="#C9D1D9" VerticalAlignment="Center" Margin="0,0,14,6"/>
+                        <CheckBox Content="模拟真空吸取失败（一次性）" IsChecked="{Binding SimulateVacuumFailure}"
+                                  Foreground="#C9D1D9" VerticalAlignment="Center" Margin="0,0,14,6"/>
+                    </WrapPanel>
+                    <WrapPanel Margin="0,2,0,0">
+                        <Button Content="开始单件分拣" Height="36" MinWidth="130" Margin="0,0,10,6"
+                                Command="{Binding StartCycleCommand}"/>
+                        <Button Content="取消" Height="36" MinWidth="80" Margin="0,0,10,6"
+                                Command="{Binding CancelCommand}"/>
+                        <Button Content="换盘/清空料盘" Height="36" MinWidth="120" Margin="0,0,10,6"
+                                Command="{Binding ResetPalletCommand}"/>
+                    </WrapPanel>
+                    <WrapPanel Margin="0,2,0,0">
+                        <Button Content="开始连续分拣" Height="36" MinWidth="130" Margin="0,0,10,6"
+                                Command="{Binding StartContinuousCommand}"/>
+                        <Button Content="停止连续分拣" Height="36" MinWidth="130" Margin="0,0,10,6"
+                                Command="{Binding StopContinuousCommand}"/>
+                    </WrapPanel>
+
+                    <Border Background="#1E2227" BorderBrush="#3A424D" BorderThickness="1"
+                            CornerRadius="3" Padding="8" Margin="0,4,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{Binding ContinuousRunText}" Foreground="#E6EDF3" FontWeight="SemiBold"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding ContinuousCountsText}" Foreground="#C9D1D9"
+                                       TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="{Binding StatusText}" Foreground="#E6EDF3" FontWeight="SemiBold"
+                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <TextBlock Text="{Binding FullPalletText}" Foreground="#F59E0B"
+                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+
+                    <TextBlock Text="产量与料盘占用" Style="{StaticResource PanelTitle}" Margin="0,14,0,4"/>
+                    <WrapPanel>
+                        <TextBlock Foreground="#E6EDF3" Margin="0,0,18,0">
+                            <Run Text="当前料盘："/><Run Text="{Binding PalletProgressText, Mode=OneWay}" FontWeight="SemiBold"/>
+                        </TextBlock>
+                        <TextBlock Foreground="#E6EDF3" Margin="0,0,18,0">
+                            <Run Text="累计 OK 放料："/><Run Text="{Binding OkTotalCount, Mode=OneWay}" FontWeight="SemiBold"/>
+                        </TextBlock>
+                        <TextBlock Foreground="#E6EDF3" Margin="0,0,18,0">
+                            <Run Text="NG 放行："/><Run Text="{Binding NgCount, Mode=OneWay}" FontWeight="SemiBold"/>
+                        </TextBlock>
+                        <TextBlock Foreground="#E6EDF3">
+                            <Run Text="失败/取消："/><Run Text="{Binding FailCount, Mode=OneWay}" FontWeight="SemiBold"/>
+                        </TextBlock>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding PalletSummaryText}" Foreground="#8B949E"
+                               TextWrapping="Wrap" Margin="0,6,0,4"/>
+
+                    <ItemsControl ItemsSource="{Binding PalletCells}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource PalletCell}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Label}" Foreground="#E6EDF3" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding CoordinateText}" Foreground="#8B949E" FontSize="11"/>
+                                        <TextBlock Text="{Binding StatusText}" Foreground="#C9D1D9" FontSize="11"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <DataGrid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="4"
+                  ItemsSource="{Binding Records}" AutoGenerateColumns="False" IsReadOnly="True"
+                  CanUserAddRows="False" CanUserSortColumns="False" HeadersVisibility="Column"
+                  Background="#252A31" Foreground="#E6EDF3"
+                  RowBackground="#252A31" AlternatingRowBackground="#2E343C"
+                  BorderBrush="#3A424D" GridLinesVisibility="Horizontal"
+                  HorizontalGridLinesBrush="#3A424D" RowHeight="26"
+                  HorizontalScrollBarVisibility="Auto">
+            <DataGrid.ColumnHeaderStyle>
+                <Style TargetType="DataGridColumnHeader">
+                    <Setter Property="Background" Value="#1E2227"/>
+                    <Setter Property="Foreground" Value="#C9D1D9"/>
+                    <Setter Property="BorderBrush" Value="#3A424D"/>
+                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                    <Setter Property="Padding" Value="6,4"/>
+                </Style>
+            </DataGrid.ColumnHeaderStyle>
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="序号" Binding="{Binding Index}" Width="46"/>
+                <DataGridTextColumn Header="时间" Binding="{Binding Time, StringFormat=HH:mm:ss}" Width="76"/>
+                <DataGridTextColumn Header="结果" Binding="{Binding Outcome}" Width="96"/>
+                <DataGridTextColumn Header="格位" Binding="{Binding CellText}" Width="58"/>
+                <DataGridTextColumn Header="圆心机械X,Y(mm)" Binding="{Binding MachineText}" Width="136"/>
+                <DataGridTextColumn Header="圆心px" Binding="{Binding PixelText}" Width="110"/>
+                <DataGridTextColumn Header="直径(mm)" Binding="{Binding DiameterText}" Width="70"/>
+                <DataGridTextColumn Header="圆度" Binding="{Binding CircularityText}" Width="56"/>
+                <DataGridTextColumn Header="RequestId" Binding="{Binding RequestIdsText}" Width="150"/>
+                <DataGridTextColumn Header="说明" Binding="{Binding Detail}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </Grid>
 </UserControl>

@@ -1,3 +1,6 @@
+# 运行时标定数据
+Files/calibration.json
+
 # 编译产物
 bin/
 obj/
