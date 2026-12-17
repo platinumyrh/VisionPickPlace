@@ -15,7 +15,7 @@
                 <Image x:Name="DemoImage" Source="{Binding DemoImage}" Stretch="Uniform"/>
             </Border>
             <TextBlock Foreground="#8B949E" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="绿圈 = 你点的目标像素；蓝圈 = 移动后拍照找到的标定板圆心。两者越接近，说明标定越准。&#10;&#10;前置条件：先在「手动调试」页连接控制器，再在「标定」页的「九点标定」页签跑一次标定。只移动 X/Y，Z 轴不动。"/>
+                       Text="绿圈 = 你点的目标像素；蓝圈 = 移动后拍照找到的标定板圆心。两者越接近，说明标定越准。&#10;&#10;前置条件：先在「实时监控」页连接控制器，再在「标定」页完成九点标定。只移动 X/Y，Z 轴不动。"/>
         </StackPanel>
 
         <ScrollViewer Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto">

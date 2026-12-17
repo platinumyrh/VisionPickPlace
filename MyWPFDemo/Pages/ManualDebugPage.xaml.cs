@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using MyWPFDemo.ViewModels;
 
@@ -15,9 +16,23 @@ namespace MyWPFDemo.Pages
             Loaded += (_, _) =>
             {
                 _viewModel = (ManualDebugViewModel)DataContext;
+                _viewModel.ConfirmWrite = text => MessageBox.Show(
+                    text, "确认写入轴参数", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK;
                 _viewModel.Start();
             };
-            Unloaded += (_, _) => _viewModel?.Stop();
+            Unloaded += (_, _) =>
+            {
+                _viewModel?.JogStop();
+                _viewModel?.Stop();
+            };
+
+            // 点动要按住才动：按下发 VMOVE，松开发 CANCEL。按钮自己会捕获鼠标，所以在按钮外松开也能停下
+            JogPlusButton.PreviewMouseLeftButtonDown += (_, _) => _viewModel?.JogStart(1);
+            JogMinusButton.PreviewMouseLeftButtonDown += (_, _) => _viewModel?.JogStart(-1);
+            JogPlusButton.PreviewMouseLeftButtonUp += (_, _) => _viewModel?.JogStop();
+            JogMinusButton.PreviewMouseLeftButtonUp += (_, _) => _viewModel?.JogStop();
+            JogPlusButton.MouseLeave += (_, _) => _viewModel?.JogStop();
+            JogMinusButton.MouseLeave += (_, _) => _viewModel?.JogStop();
         }
     }
 }

@@ -12,6 +12,12 @@ namespace MyWPFDemo.Models
         private string _position = "—";
 
         [ObservableProperty]
+        private string _mpos = "—";
+
+        [ObservableProperty]
+        private string _unit = "—";
+
+        [ObservableProperty]
         private string _state = "未连接";
 
         [ObservableProperty]

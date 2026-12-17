@@ -1,5 +1,6 @@
-﻿using System.Windows;
+using System.Windows;
 using MyWPFDemo.ViewModels;
+using MyWPFDemo.Service;
 
 namespace MyWPFDemo
 {
@@ -12,6 +13,14 @@ namespace MyWPFDemo
         {
             InitializeComponent();
             DataContext = new MainWindowViewModel();
+        }
+
+        private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+        {
+            if (!MotionService.IsConnected) return;
+
+            MotionService.StopAxes(MotionService.Axes.Select(axis => axis.Axis).ToArray());
+            MotionService.Disconnect();
         }
     }
 }
